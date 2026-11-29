@@ -85,7 +85,24 @@ Answer directly:
 2. **If none is, is "flat" at least as good as projection?** If so, the honest build is the flat one: it stops zeroing out pool players for no reason. Say what that costs in cash rate.
 3. How many pool players got under 5% of the 150 on each slate, and how many of them were slate-breakers?
 
-## 5. Betting and prediction markets
+## 5. The highest-total game, and betting markets
+
+### The highest-total game
+
+The NBA reviews found that the game with the highest total mostly failed for DFS. The field piles into it, and our build follows: QB quotas and every slot are weighted by projection, and projection follows the total. On Thursday (11-26) CHI @ DET had the highest total by a wide margin (56.5 against 48.5 and 45.5). It scored, but PHI @ DAL scored more, so the top game was not the one you had to have.
+
+On every main slate, and on Thursday:
+1. Rank the games by total before lock. **How often did the highest-total game produce the top stack, or the most players in the top 1%?** How often the second, third, and so on? Compare with an even chance per game.
+2. How much of the field's ownership sat in the top one and top two games? How much of ours? How much of the top 1%'s?
+3. **Is the total a coin flip for picking the game?** If it is partly real, how much: what share of the top 1% should the top game get, against what the field and we give it?
+4. Test, graded split and held out:
+   - today's build (QB quotas by projection²);
+   - QB quotas even across games (every game the same share, both sides 50/50, as the NBA neutral build does);
+   - quotas by the total, but capped so no game is over the field's share of it;
+   - under the field on the top game, over on the rest.
+5. Does the 41.5 game-total floor for QBs (rule 2) still hold? Which slate-breaking QBs and stacks came from games under it?
+
+### Betting and prediction markets
 
 Kalshi and the sportsbooks price team totals, spreads and player props (touchdowns, yards).
 
