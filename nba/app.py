@@ -2025,10 +2025,20 @@ def run_build(proj_text, field_text="", dk_text="", options=None, linestar_text=
             core, why = [], {}
             if NB.MAKER_CORE:
                 mlogs = RLm.load_logs(_slate_day(o))
-                for p, w in MK.core_players(act, mlogs, RLm._joiner(mlogs["games"])):
+                mjk = RLm._joiner(mlogs["games"])
+                if getattr(NB, "ROLE_READ_ON", False):
+                    import roleread as RRm
+                    named = MK.role_core(act, RRm.read(players, mlogs, mjk))
+                else:
+                    named = MK.core_players(act, mlogs, mjk)
+                for p, w in named:
                     core.append(p.dk_id)
                     why[p.name] = w
-            mk = MK.build(act, n, seed, {p.dk_id for p in act if p.in_pool or p.core},
+            # Nov 29: a player ticked "let him in" goes to the maker as a pool player, no count set
+            # (since Nov 26 the tick reached only the old build, so he was in 0 of the 150).
+            mk_let = {normalize_name(str(x)) for x in (o.get("letIn") or [])}
+            mk = MK.build(act, n, seed, {p.dk_id for p in act if p.in_pool or p.core
+                                         or normalize_name(p.name) in mk_let},
                           core=core, own_rate=float(NB.MAKER_OWN or 0.0), whole=bool(NB.MAKER_WHOLE),
                           caps=bcaps, floors=floors, slotting=C.best_slotting,
                           core_form=str(NB.MAKER_CORE_FORM), core_line=float(NB.MAKER_CORE_LINE),

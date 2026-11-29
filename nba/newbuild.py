@@ -594,7 +594,15 @@ MAKER_OWN = 4.0      # points a non-core player gives up per 30 points of owners
 # Nov 26 (Core Hold report): what a core player gets. "hold" is the Nov 25 form.
 # Shipped: "line" at 50, the hold only for a core player projected 50% owned or
 # less. Above that the build takes him by itself and nothing is forced.
-MAKER_CORE_FORM = "line"   # "hold" | "pool" | "free" | "line" | "mult" | "lift" (maker.py explains each)
+# Nov 29 (Role First handover). The core list from the role read (roleread.py): every player with a role reason
+# (a new starter, minutes up or shots up with a regular out, read from the box scores, no price and no
+# starting-flag line) who projects maker.CORE_MIN_VALUE points per $1,000 or more. False = maker.core_players,
+# the rule as it was ($5,500 or less and flagged starting).
+ROLE_READ_ON = True
+# Nov 29: "free" (no hold: a core player is never marked down for ownership and is never held in a set
+# share of lineups; how many lineups he is in follows his projection). It was "line" (the hold at 50% owned
+# or less). "lift" (the same with his projection lifted MAKER_CORE_LIFT) scores level and concentrates more.
+MAKER_CORE_FORM = "free"   # "hold" | "pool" | "free" | "line" | "mult" | "lift" (maker.py explains each)
 MAKER_CORE_LINE = 50.0     # "line": held only when he projects this % owned or less ...
 MAKER_CORE_FLOOR = 0.0     # ... and this % owned or more
 MAKER_CORE_MULT = 1.5      # "mult": held in no more than this x his projected ownership

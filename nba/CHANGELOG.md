@@ -2,6 +2,21 @@
 
 Newest first. One entry per change, in plain words: what changed and why.
 
+## Nov 29, 2026 — the role read, no hold, one read for the swap, and two fixes
+
+From `NBA Role First, Lock And Swap Report 11-29.md` and its Send-Back Report. The data chat's five diffs and `roleread.py` are applied as handed over (`Prototype/role29/handover/`). All BACKTEST, 37 nights; nothing here has run LIVE.
+
+- **The role read (`newbuild.ROLE_READ_ON`).** The maker's core list is every player with a role reason read from the box scores (new starter; minutes up or shots up with a regular out) who projects 5.75 points per $1,000 or more. The $5,500 line and the starting-flag line are gone. False = the rule as it was.
+- **No hold (`MAKER_CORE_FORM = "free"`, it was `"line"`).** A core player is never marked down for ownership and never held in a set share of lineups.
+- **The swap ranks as the build does, in the 150 (`lateswap.SWAP_WEIGH_ON`).** The same 4 points per 30% owned, so a player faded at lock is not bought back by raw projection. False = the swap as it ran to Nov 28.
+- **No shared-players limit in the 20s' late-news step (`see_news.SHARED_SMALL = None`, 5 = as it was).** The 20s were never built under that limit.
+- **Record:** on 24 draws the build is over first on 0.29 nights and over 10th on 2.92; the maker before it 0.29 and 2.71. Level, not ahead. It is in because a role player should not be left out for his price, not on score. Neither can be told from Stokastic's plain 150 (1.00 over 10th; the lead is Nov 9, Oct 25 and Nov 1).
+- **What it does to counts:** role chalk goes well over the field (Nov 27: Jenkins 116, Hyland 114, Shannon 112 of 150; Nov 28: Rollins 133, Dybantsa 125).
+- **Tested and not built:** another line (5.00 to 6.25) or a slope; role chalk held at the field; role players topped at 1.25 or 1.5 times their ownership.
+- **Fix: "let him in" reaches the 150.** Since the maker went on (Nov 26) a ticked player was in 0 of 150. He now goes to the maker as a pool player, no count set. Nov 28, Trae Young ticked: 20 of 150, the same lineups as typing him into the pool.
+- **Fix: tip times are read as Eastern (`boxread._tip`)** wherever the computer is. They read an hour late on Central.
+- **Checked on the tool's code:** the handover's 161 checks, 161 pass. With the four switches off, Nov 28 rebuilds to the lineups entered that night, all three contests.
+
 ## Nov 24, 2026 — the 4-lineup minimum is off
 
 From `NBA Four Lineup Minimum Report 11-24.md`. The data chat's change to `newbuild.py` is applied as handed over (`Prototype/tail4/`).

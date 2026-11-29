@@ -66,6 +66,11 @@ def shape_allow(lock_players, lines=None):
 # BACKTEST 28 nights + LIVE 2: the 150's best lineup 0.74x of outs only against 0.90x without the pair (higher on 5 nights
 # against 3, lower on none), picked with every night left out; the 20s get nothing from it (0.89x against 0.90x, worse out of sample).
 PAIR_MIN_ENTRIES = 21
+# Nov 29 (Role First handover): the shared-players limit in a contest under PAIR_MIN_ENTRIES entries. The 20s are
+# Stokastic's first 20 by Win%: they are not built under the limit of 5 and break it at lock every night (7 of
+# the 20 lineups share 6+ with another), so the step was refusing nearly every swap there. None = no limit in
+# the 20s; 5 = the step as it ran to Nov 28. The 150 keeps the build's limit either way.
+SHARED_SMALL = None
 
 
 def auto_step(rows, news, players, n_games, lock_players=None, settings=None, upgrades=None):
@@ -74,6 +79,8 @@ def auto_step(rows, news, players, n_games, lock_players=None, settings=None, up
     starter is out. `rows` are changed in place. -> (moves, log)."""
     st = dict(AUTO)
     st.update(settings or {})
+    if len(rows) < PAIR_MIN_ENTRIES:
+        st["max_shared"] = SHARED_SMALL
     by = {normalize_name(p.name): p for p in players}
     allow = shape_allow(lock_players) if (lock_players and 5 <= n_games <= 7) else None
     who = []

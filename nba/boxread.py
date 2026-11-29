@@ -62,7 +62,13 @@ def _tip(p):
         t = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return t if t.tzinfo else t.astimezone()      # a bare time is this computer's clock
+    if t.tzinfo:
+        return t
+    try:                                          # Nov 29: a bare time is DraftKings' Eastern time,
+        from zoneinfo import ZoneInfo             # wherever this computer is (it read an hour late on Central)
+        return t.replace(tzinfo=ZoneInfo("America/New_York"))
+    except Exception:
+        return t.astimezone()                     # no zone data: this computer's clock, as before
 
 
 def team_outs(active, logs, jk):

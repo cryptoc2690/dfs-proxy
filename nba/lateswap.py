@@ -329,6 +329,60 @@ NEWS_PAIR = True
 # Nov 21 (the fresh file at 52%) is not touched. None turns it off (the step as it
 # ran on Nov 23).
 NEWS_OWN_TOP = 2.0
+# Nov 29 (Role First handover): the swap reads as the build does, in the 150. Where the swap ranks players
+# (the second player of an out swap; the late-news step and its pair) a projection is marked down
+# newbuild.MAKER_OWN points per 30% owned in the fresh file, as the maker marks it down at lock, and the
+# players the maker left unmarked (its core list, read again from the build's own file) are left unmarked.
+# Only in a contest of see_news.PAIR_MIN_ENTRIES entries or more and only while newbuild.MAKER_ON. The 20s
+# are ranked by raw projection at lock (first 20 by Win%), so their swap already reads as their build.
+# BACKTEST 37 nights, 8 draws: the same nights over first and over 10th, the ladder below level or better.
+# False = the swap as it ran to Nov 28 (raw projection everywhere).
+SWAP_WEIGH_ON = True
+_WEIGH = {"rate": 0.0, "free": set()}       # set for each run of run_late_swap
+
+
+def _w(p):
+    """A player's projection as the swap ranks it: the maker's own weighing when _WEIGH is set."""
+    r = _WEIGH["rate"]
+    if not r or p.proj <= 0 or normalize_name(p.name) in _WEIGH["free"]:
+        return p.proj
+    return max(0.1, p.proj - r / 30.0 * (p.ownership or 0.0))
+
+
+def _weigh_setup(n_entries, base_row):
+    """The rate and the unmarked players for this run: off unless the switch is on, the maker built the
+    set and the contest is the 150. The core list is read again from the build's own projections file."""
+    _WEIGH["rate"], _WEIGH["free"] = 0.0, set()
+    try:
+        import newbuild as NB
+        import see_news as SN
+        if not (SWAP_WEIGH_ON and NB.MAKER_ON and float(NB.MAKER_OWN or 0.0) > 0
+                and n_entries >= SN.PAIR_MIN_ENTRIES):
+            return
+        _WEIGH["rate"] = float(NB.MAKER_OWN)
+        if not NB.MAKER_CORE:
+            return
+        lock_text, _ = _lock_file(base_row)
+        if not lock_text:
+            return
+        import maker as MK
+        import role as RL
+        day = datetime.fromisoformat((base_row or {}).get("ts")).date()
+        lock_players, rep = read_projections(lock_text)
+        if rep.get("error"):
+            return
+        logs = RL.load_logs(day)
+        jk = RL._joiner(logs["games"])
+        act = [q for q in lock_players if q.proj > 0 and q.salary > 0]
+        if getattr(NB, "ROLE_READ_ON", False):
+            import roleread as RR
+            named = MK.role_core(act, RR.read(lock_players, logs, jk))
+        else:
+            named = MK.core_players(act, logs, jk)
+        if str(NB.MAKER_CORE_FORM) != "pool":
+            _WEIGH["free"] = {normalize_name(q.name) for q, _why in named}
+    except Exception:                          # never break a swap over this: raw projection
+        _WEIGH["rate"], _WEIGH["free"] = 0.0, set()
 
 
 def _lock_file(base_row):
@@ -388,6 +442,18 @@ def late_news(players, lock_text, dk, locked, rows, n_games, skip_ids=None, day=
     except Exception:
         logs = jk = needs = None
     news = SN.see_news(players, lock_players, locked, rows, typed, logs, jk, needs)
+    raw_ = None
+    if _WEIGH["rate"]:                         # the step ranks as the build does (the 150 only)
+        raw_ = {id(q): q.proj for q in players}
+        by_nm_ = {normalize_name(q.name): q for q in players}
+        for k_ in ("newStarters", "gainsFromOut"):
+            for r_ in news.get(k_, []):
+                q = by_nm_.get(normalize_name(r_["name"]))
+                if q is not None:
+                    r_["projRaw"] = r_["projNow"]
+                    r_["projNow"] = round(_w(q), 2)
+        for q in players:
+            q.proj = _w(q)
     by_contest = {}
     for r in rows:
         by_contest.setdefault(r["contest_id"], []).append(r)
@@ -434,6 +500,9 @@ def late_news(players, lock_text, dk, locked, rows, n_games, skip_ids=None, day=
                               "minutes": a_.minutes} if a_ else None,
                     "now": {"proj": b_.proj, "own": b_.ownership, "starting": b_.starting,
                             "minutes": b_.minutes} if b_ else None}
+    if raw_ is not None:
+        for q in players:
+            q.proj = raw_[id(q)]
     return {"news": news, "auto": auto, "games": n_games, "players": both,
             "shapeCheck": bool(NEWS_SHAPE_CHECK and 5 <= n_games <= 7)}
 
@@ -502,6 +571,7 @@ def run_late_swap(proj_text, dk_text, standings_text="", options=None, log_path=
         say("warn", "Not on this slate, so NOT removed: " + ", ".join(rem_missing))
 
     baseline, base_row = news_baseline(log_path or _build_log(), games)
+    _weigh_setup(len(dk["entries"]), base_row)
     # Log only (Nov 22 review, what the swap log was missing): the clock, the files,
     # which build these entries came from, and what the run did not cover.
     run_info = {"standings": None}
@@ -1057,7 +1127,7 @@ def run_late_swap(proj_text, dk_text, standings_text="", options=None, log_path=
                         continue
                     if cap_ok(r, lineup, cid) is not None:
                         continue
-                    key = (round(sum(p.proj for p in r), 3), sum(p.salary for p in r))
+                    key = (round(sum(_w(p) for p in r), 3), sum(p.salary for p in r))
                     if best is None or key > best[0]:
                         best = (key, r)
                 if best:

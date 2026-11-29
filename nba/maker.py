@@ -230,6 +230,25 @@ def core_players(active, logs, jk):
     return [(p, why) for p, why, _ in out]
 
 
+def role_core(active, read):
+    """The core list from the role read (roleread.read): every active player with a role reason who
+    projects CORE_MIN_VALUE points per $1,000 or more. No price line and no starting-flag line.
+    -> [(player, why)] best points per $1,000 first."""
+    from dk import normalize_name
+    rows = (read or {}).get("players") or {}
+    out = []
+    for p in active:
+        r = rows.get(normalize_name(p.name))
+        if not r or not r.get("role") or p.salary <= 0:
+            continue
+        value = p.proj / p.salary * 1000.0
+        if value < CORE_MIN_VALUE:
+            continue
+        out.append((p, r.get("why") or ", ".join(r.get("kinds") or []), value))
+    out.sort(key=lambda x: (-x[2], x[0].name))
+    return [(p, why) for p, why, _ in out]
+
+
 def build(active, n, seed, pool_ids, core=(), own_rate=0.0, whole=True, caps=None,
           floors=None, slotting=None, cover=CORE_COVER, rest=CORE_REST, top=CORE_TOP,
           scale=SCALE, max_tries=10, core_form="hold", core_line=50.0, core_mult=1.5,
