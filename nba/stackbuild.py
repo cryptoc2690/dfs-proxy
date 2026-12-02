@@ -79,7 +79,7 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None):
     if seed is not None:
         for j, (nm, cid, n, kd) in enumerate(fill, 1):
             rng = random.Random(SL.contest_seed(seed, j))
-            sets[(nm, cid)] = (SL.spread(night, pile, rng, n) if kd == "mini"
+            sets[(nm, cid)] = (SL.pick150(night, pile, rng, n) if kd == "mini"
                                else SL.draw(pile, rng, n))
     return night, pile, left_out, fill, skip, by, sets, seed
 
@@ -172,7 +172,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
                          "Contests in it: " + "; ".join(f"{nm} ({n})" for nm, _c, n, _k in skip),
                 "notes": notes}
     if not pile:
-        return {"error": "No lineup of the file passes the conditions and chop 4.",
+        return {"error": "No lineup of the file passes the conditions.",
                 "notes": notes}
 
     steps = dict(night.steps)
@@ -182,8 +182,18 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
         "core " + " + ".join(night.P[k]["name"] for k in night.core_keys if k))
     say("info", f"Player list: {len(night.allowed)} of the file's {len(night.used)} players. "
                 f"Lineups: {night.file_rows:,} in the file, {len(night.passing):,} pass the "
-                f"conditions, {len(pile) + len(left_out):,} after chop 4.", "check",
+                f"conditions, {len(pile) + len(left_out):,} in the pile.", "check",
         f"{len(pile):,} lineups to pick from")
+    top = night.most_removed()
+    no_chop = (night.R.get("skip_night50") and top is not None
+               and night.OWN[top] >= night.R["high_own"])
+    if top is not None:
+        who = f"{night.NAME[top]} ({night.OWN[top]:.0f}% owned)"
+        say("info", (f"No chop tonight: the chop's most-removed player is {who}, 50% or more. "
+                     f"The lineups are the file's own." if no_chop else
+                     f"Chop 4, replacement within {night.R['chop_within']} points. "
+                     f"Most-removed player: {who}."),
+            "check", ("no chop: " if no_chop else "chop 4: ") + who)
     if night.skipped:
         say("warn", f"{night.skipped} lineup rows of the file name a player who is not in "
                     f"the projections file and were skipped.")

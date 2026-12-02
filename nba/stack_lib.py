@@ -1,4 +1,5 @@
-"""The stack, from a night's files (NBA Ground Truths Report 12-02, Part 5; NBA Stack Handover Report 12-02).
+"""The stack, from a night's files, second handover (NBA First Place Back Report 12-02).  It is the first handover's file with settings added for
+the chop, the pile and the pick; with those settings at their first values it makes the first handover's lineups (checked on all 40 nights).
 
 Everything the method does is in this one file and reads nothing else.  The logic of `passes`, `chop4`, `spread` and `outs_pass` is the logic that made
 the report's numbers (Prototype/fill3/f2_build.py Night.valid and Night.chop, Prototype/truth/p5_stack.py spread, Prototype/truth/p4_swap.py _outs_at);
@@ -27,9 +28,17 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              top8=False,         # old condition 4 (one of the 8 most-used): dropped
              top20=False,        # old condition 5 (two of the 20 most-used): dropped
              recheck_beyond=False,  # the 40 rule is tested on the file's lineup, before the chop, and not again after it (as counted in the report)
-             pool=False)         # the sharp's sheet is not read
+             pool=False,         # the sharp's sheet is not read
+             # ---- the chop and the pile (added Dec 2 for First Place Back).  FIRST below = chop 4 as first handed over.
+             piles=('chop',),    # what goes in the pile, in this order: 'file' = the passing lineups as the file has them; 'one' = one seat changed; 'chop' = two seats changed
+             chop_within=8,      # a replacement must project no more than this many points under the player he replaces (None = no limit; the first handover had None)
+             chop_protect=None,  # players the chop never takes out: None | 'core' (both core players) | 'own50' (anyone 50% owned or more) | 'night50' (the night's most-removed player, if he is 50% owned or more)
+             skip_night50=True,  # True = no chop at all on a night whose most-removed player is 50% owned or more (the first handover had False)
+             high_own=50.0,      # the "50% owned" of the two settings above
+             pick='spread')      # the 150: 'spread' | 'random' | 'twin' (the spread, with a lineup and its chopped copy treated as the same lineup)
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
-REPORT = dict(RULES, top8=True, top20=True, pool=True)
+FIRST = dict(RULES, chop_within=None, skip_night50=False)     # the first handover (NBA Stack Handover Report 12-02)
+REPORT = dict(FIRST, top8=True, top20=True, pool=True)
 def key(name):
     """a player's name as matched between files: lower case, accents dropped, full stops, apostrophes and hyphens dropped, spaces squeezed"""
     s = unicodedata.normalize('NFKD', name or '').encode('ascii', 'ignore').decode().lower(); s = re.sub(r"[.'’-]", '', s); return re.sub(r'\s+', ' ', s).strip()
@@ -146,32 +155,62 @@ class Night:
         if R['max_beyond'] is not None: step('no more than 1 beyond the 40 most-used', lambda lu: sum(self.B40[i] for i in lu) <= R['max_beyond'])
         if R['max_star'] is not None: step('no more than one $9,000 player', lambda lu: self.stars(lu) <= R['max_star'])
         step('the seats fill', lambda lu: len(set(lu)) == 8 and fits(tuple(sorted(self.PM[i] for i in lu)))); return out
-    def chop4(self, src, log=None):
-        """Chop 4: twice over, the lineup's most-used player who can be changed is changed for the next player down the list who fits.
-        -> the changed lineup (same seats order, the new players in the old ones' places), or None if two changes cannot be made."""
+    def protected(self):
+        """the players the chop never takes out, as a bit mask (see chop_protect)"""
+        R = self.R; pr = R['chop_protect']
+        if pr is None: return 0
+        if pr == 'core': return self.COREM
+        if pr == 'own50': return sum(1 << i for i in range(len(self.keys)) if self.OWN[i] >= R['high_own'])
+        if pr == 'night50': t = self.most_removed(); return (1 << t) if (t is not None and self.OWN[t] >= R['high_own']) else 0
+        raise ValueError(pr)
+    def most_removed(self):
+        """the player the plain chop (two seats, no limit, nobody protected) takes out of the most passing lineups; ties: the more used, then the name"""
+        if not hasattr(self, '_mr'):
+            c = collections.Counter()
+            for lu in self.passing:
+                lg = []; self.chop(lu, 2, lg, within=None, protect=0)
+                for t, _ in lg: c[t] += 1
+            self._mr = min(c, key=lambda i: (-c[i], self.FR[i], self.NAME[i])) if c else None
+        return self._mr
+    def chop(self, src, seats=2, log=None, within='rule', protect='rule'):
+        """The chop: `seats` times over, the lineup's most-used player who can be changed is changed for the next player down the list who fits.
+        -> the changed lineup (the new players in the old ones' places), or None if a change cannot be made (with a points limit: that change is skipped)."""
         R = self.R; ms = max(1, self.stars(src)) if R['max_star'] is None else R['max_star']; cur = list(src); new_in = set()
-        for _ in range(2):
+        within = R['chop_within'] if within == 'rule' else within; protect = self.protected() if protect == 'rule' else protect
+        for _ in range(seats):
             done = False
             for t in sorted(cur, key=lambda i: (self.FR[i], self.NAME[i])):          # the lineup's players, most-used first
-                if t in new_in or t not in self.opos: continue                        # a player just put in is not changed again
+                if t in new_in or t not in self.opos or (protect >> t) & 1: continue   # a player just put in, or a protected player, is not changed
                 for j in self.order[self.opos[t] + 1:]:                               # every list player below him, nearest first
-                    if j in cur: continue
+                    if j in cur or (within is not None and self.PJ[j] < self.PJ[t] - within): continue
                     new = tuple(j if x == t else x for x in cur)
                     if not self.why_not(new, max_star=ms, beyond=R['recheck_beyond']):
                         if log is not None: log.append((t, j))
                         cur = list(new); new_in.add(j); done = True; break
                 if done: break
-            if not done: return None
+            if not done:
+                if within is not None: continue                                        # nobody inside the limit for any seat: that change is not made
+                return None
         return tuple(cur)
+    def chop4(self, src, log=None): return self.chop(src, 2, log)
     def pile(self):
-        """chop 4 on every passing lineup, in file order; a lineup that cannot be chopped is left out; the same eight players are kept once (the first)"""
-        seen = set(); out = []; self.no_chop = 0; self.same = 0
-        for lu in self.passing:
-            r = self.chop4(lu)
-            if r is None: self.no_chop += 1; continue
-            k = frozenset(r)
-            if k in seen: self.same += 1; continue
-            seen.add(k); out.append(r)
+        """The pile, in the order of RULES['piles']: for each part in turn, every passing lineup in file order ('file' as it is, 'one' with one seat
+        changed, 'chop' with two); a lineup that cannot be changed is left out of that part; the same eight players are kept once (the first).
+        self.twin[k] = for pile lineup k, the passing lineup it came from (its number among the passing lineups)."""
+        R = self.R; parts = list(R['piles'])
+        if R['skip_night50']:
+            t = self.most_removed()
+            if t is not None and self.OWN[t] >= R['high_own']: parts = ['file']
+        seen = set(); out = []; self.twin = []; self.no_chop = 0; self.same = 0; self.parts = []
+        for part in parts:
+            n0 = len(out)
+            for n_, lu in enumerate(self.passing):
+                r = lu if part == 'file' else self.chop(lu, 1 if part == 'one' else 2)
+                if r is None: self.no_chop += 1; continue
+                k = frozenset(r)
+                if k in seen: self.same += 1; continue
+                seen.add(k); out.append(tuple(r)); self.twin.append(n_)
+            self.parts.append((part, len(out) - n0))
         return out
     def names(self, lu): return [self.NAME[i] for i in lu]
     def salary(self, lu): return sum(self.SAL[i] for i in lu)
@@ -199,30 +238,46 @@ def fits_rest(ms, s):
                 used[q] = False
         return False
     return rec(0)
-def spread(night, pile, rng, want=150):
+def spread(night, pile, rng, want=150, twin=None):
     """The 150, far apart.  The first is taken at random.  After that, every lineup not yet taken is scored by the most players it shares with any lineup
     already taken; one of the lineups with the lowest score is taken at random; repeat.  With `want` lineups or fewer in the pile: all of them, shuffled.
-    Chance: rng.randrange(n) once, then rng.choice(candidates in pile order) for each further pick."""
+    Chance: rng.randrange(n) once, then rng.choice(candidates in pile order) for each further pick.
+    twin (the 'twin' pick): twin[k] = the passing lineup pile lineup k came from; once a lineup is taken, every other lineup from the same passing lineup
+    counts as sharing all 8 with it (it is taken only when nothing else is left at a lower score)."""
     n = len(pile); Pm = [night.mask(lu) for lu in pile]
     if n <= want: idx = list(range(n)); rng.shuffle(idx); return [pile[i] for i in idx]
+    sib = {}
+    if twin is not None:
+        for k, t in enumerate(twin): sib.setdefault(t, []).append(k)
     first = rng.randrange(n); chosen = [first]; mx = [(m & Pm[first]).bit_count() for m in Pm]; mx[first] = 99
+    def mark(j):
+        if twin is not None:
+            for k in sib[twin[j]]:
+                if mx[k] < 8: mx[k] = 8
+    mark(first)
     while len(chosen) < want:
         lo = min(mx); cands = [i for i, v in enumerate(mx) if v == lo]; j = rng.choice(cands); chosen.append(j); mj = Pm[j]; mx[j] = 99
         for i in range(n):
             if mx[i] < 8:
                 v = (Pm[i] & mj).bit_count()
                 if v > mx[i]: mx[i] = v
+        mark(j)
     return [pile[i] for i in chosen]
 def draw(pile, rng, want=20):
     """A set with no spread: `want` different lineups of the pile at random (rng.sample), all of them if the pile is smaller"""
     return rng.sample(pile, min(want, len(pile)))
+def pick150(night, pile, rng, want=150):
+    """the mini-MAX set by RULES['pick']"""
+    pk = night.R['pick']
+    if pk == 'random': return draw(pile, rng, want)
+    return spread(night, pile, rng, want, twin=night.twin if pk == 'twin' else None)
 def contest_seed(seed, j): return seed * 100 + j        # j = the contest's place in the DraftKings entries file, from 1
 def build(night, contests, seed, pile=None):
     """contests = [(name, entries)] in the order of the entries file -> {name: [lineup]}: over 20 entries = the spread; 20 or fewer = no spread.
     Each contest has its own chance (contest_seed), so the same lineup may be in more than one contest."""
     pile = night.pile() if pile is None else pile; out = {}
     for j, (name, n) in enumerate(contests, 1):
-        rng = random.Random(contest_seed(seed, j)); out[name] = spread(night, pile, rng, n) if n > 20 else draw(pile, rng, n)
+        rng = random.Random(contest_seed(seed, j)); out[name] = pick150(night, pile, rng, n) if n > 20 else draw(pile, rng, n)
     return out
 # ---------------------------------------------------------------- after lock
 def file_minute(path, default=None):

@@ -7,7 +7,7 @@ Writes into <folder>:
   upload.csv    the DraftKings upload (Entry ID, Contest Name, Contest ID, Entry Fee, PG ... UTIL as 'Name (ID)')
   counts.json   the counts along the way: players, the list, the core, lineups left after each condition, after chop 4, each contest's seed
   list.csv      every file player: place on the most-used list, lineups, projected ownership, price, on the list or not
-  steps.csv     every lineup of the file: what happened to it (the first condition it fails, or its chopped lineup's number in the pile)
+  steps.csv     every lineup of the file: what happened to it (the first condition it fails, or the pile lineups that come from it)
   pile.csv      the pile after chop 4, in order
 The method is stack_lib.py; this file only reads the paths and writes the results."""
 import os, sys, csv, json, argparse, random, re
@@ -42,26 +42,24 @@ def player_tips(night, tip, team_tip):
     return {i: (tip.get(k) if tip.get(k) is not None else team_tip.get(night.TEAM[i])) for i, k in enumerate(night.keys)}
 def run(proj, lineups, dk, out, seed=None, rules=None):
     os.makedirs(out, exist_ok=True); N = SL.Night(proj, lineups, rules=rules); ents, ids, tip, team_tip, dkpos, day = read_dk(dk); seed = day if seed is None else seed; fill, skip, by = contests_of(ents); pt = player_tips(N, tip, team_tip)
-    # every file lineup: what happened to it
-    seen = {}; pile = []; steps = []; nochop = same = 0
+    # the pile, and what happened to every file lineup
+    pile = N.pile(); twin = list(N.twin); from_ = {}; nochop, same = N.no_chop, N.same
+    for k, t in enumerate(twin, 1): from_.setdefault(t, []).append(k)
+    pidx = {}; steps = []
+    for i, lu in enumerate(N.passing): pidx.setdefault(lu, i)
     for r, lu in enumerate(N.FL, 1):
         why = N.why_not(lu)
         if why: steps.append((r, lu, 'fails: ' + why[0], '')); continue
-        c = N.chop4(lu)
-        if c is None: nochop += 1; steps.append((r, lu, 'passes; no two changes fit, left out', '')); continue
-        k = frozenset(c)
-        if k in seen: same += 1; steps.append((r, lu, f'passes; chopped; same eight as pile lineup {seen[k]}', ' | '.join(N.names(c)))); continue
-        pile.append(c); seen[k] = len(pile); steps.append((r, lu, f'passes; chopped; pile lineup {len(pile)}', ' | '.join(N.names(c))))
-    assert pile == N.pile()
-    sets = {}; meta = []
+        ks = from_.get(pidx[lu], []); steps.append((r, lu, ('passes; pile lineup ' + ', '.join(map(str, ks))) if ks else 'passes; not in the pile (no change fits, or the same eight as an earlier lineup)', ' || '.join(' | '.join(N.names(pile[k - 1])) for k in ks)))
+    sets = {}; meta = []; pk = N.R['pick']; how = {'spread': 'the spread', 'random': 'at random', 'twin': 'the spread, twins as one'}[pk]
     for j, (nm, cid, n, kd) in enumerate(fill, 1):
-        rng = random.Random(SL.contest_seed(seed, j)); L = SL.spread(N, pile, rng, n) if kd == 'mini' else SL.draw(pile, rng, n); sets[(nm, cid)] = L
-        meta.append(dict(contest=nm, contest_id=cid, entries=n, kind='the spread' if kd == 'mini' else 'no spread', seed=SL.contest_seed(seed, j), filled=len(L), short=n - len(L)))
+        rng = random.Random(SL.contest_seed(seed, j)); L = SL.pick150(N, pile, rng, n) if kd == 'mini' else SL.draw(pile, rng, n); sets[(nm, cid)] = L
+        meta.append(dict(contest=nm, contest_id=cid, entries=n, kind=how if kd == 'mini' else 'no spread', seed=SL.contest_seed(seed, j), filled=len(L), short=n - len(L)))
     pos_no = {frozenset(lu): i + 1 for i, lu in enumerate(pile)}
     with open(os.path.join(out, 'lineups.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['contest', 'contest_id', 'pick'] + SL.SEATS + ['salary', 'pile_lineup', 'picked_by'])
         for (nm, cid), L in sets.items():
-            for i, lu in enumerate(L, 1): st = N.seat(lu, pt) or list(lu); w.writerow([nm, cid, i] + N.names(st) + [N.salary(lu), pos_no[frozenset(lu)], 'the spread' if kind_of(nm) == 'mini' else 'no spread'])
+            for i, lu in enumerate(L, 1): st = N.seat(lu, pt) or list(lu); w.writerow([nm, cid, i] + N.names(st) + [N.salary(lu), pos_no[frozenset(lu)], how if kind_of(nm) == 'mini' else 'no spread'])
     notes = [f'not filled (not the mini-MAX or a 20-entry contest): {nm} ({n} entries)' for nm, cid, n, kd in skip]
     with open(os.path.join(out, 'upload.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['Entry ID', 'Contest Name', 'Contest ID', 'Entry Fee'] + SL.SEATS)
@@ -85,7 +83,7 @@ def run(proj, lineups, dk, out, seed=None, rules=None):
         w = csv.writer(f); w.writerow(['pile_lineup', 'players', 'salary'])
         for i, lu in enumerate(pile, 1): w.writerow([i, ' | '.join(N.names(lu)), N.salary(lu)])
     C = dict(files=dict(projections=os.path.basename(proj), lineups=os.path.basename(lineups), draftkings=[os.path.basename(p) for p in dk]), seed=seed, rules=N.R, players_in_projections=len(N.P), players_with_price_and_seat=len(N.keys), file_players=len(N.used), on_the_list=len(N.allowed),
-             core=[N.P[k]['name'] for k in N.core_keys], core_together_in=N.core_together, lineup_rows_skipped_for_a_name=N.skipped, steps=N.steps, passing=len(N.passing), no_two_changes_fit=nochop, same_eight_as_an_earlier_one=same, pile=len(pile), contests=meta, notes=notes)
+             core=[N.P[k]['name'] for k in N.core_keys], core_together_in=N.core_together, lineup_rows_skipped_for_a_name=N.skipped, steps=N.steps, passing=len(N.passing), pile_parts=[list(x) for x in N.parts], most_removed=(N.NAME[N.most_removed()] if N.most_removed() is not None else None), no_change_fits=nochop, same_eight_as_an_earlier_one=same, pile=len(pile), contests=meta, notes=notes)
     json.dump(C, open(os.path.join(out, 'counts.json'), 'w'), indent=1); return N, pile, sets, C
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--proj', required=True); ap.add_argument('--lineups', required=True); ap.add_argument('--dk', required=True, nargs='+'); ap.add_argument('--out', required=True); ap.add_argument('--seed', type=int, default=None)
