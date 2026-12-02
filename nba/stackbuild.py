@@ -51,18 +51,31 @@ def _write(folder, name, text):
 
 
 # ------------------------------------------------------------------ before lock
-def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None):
+def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chosen=None):
     """The method, start to finish, from three paths.
 
-    -> (night, pile, left_out, fill, skip, by, sets, seed)
+    -> (night, pile, left_out, fill, skip, by, sets, seed, nums)
     fill = [(contest name, contest id, entries, kind)] in seed order; sets =
     {(name, id): [lineup]}. `enterable(night)` -> a test of one lineup: "" or why
     DK would refuse it.
+
+    `chosen` = the contest ids to fill (the page's ticks). None = the mini-MAX
+    and the 20-entry contests, as the handover has it. Any other contest that
+    is ticked is drawn like a 20-entry contest (no spread). nums = {(name, id):
+    contest number}: the handover's numbers first, then the other contests by
+    contest id, so a contest's seed is the same whatever else is ticked.
     """
     night = SL.Night(proj_path, lineups_path)
     ents, _ids, _tip, _team_tip, _dkpos, day = ST.read_dk([dk_path])
     seed = day if seed is None else seed
     fill, skip, by = ST.contests_of(ents)
+    skip = sorted(skip, key=lambda r: (int(r[1]) if str(r[1]).isdigit() else 0, r[0]))
+    nums = {(r[0], r[1]): j for j, r in enumerate(list(fill) + skip, 1)}
+    if chosen is not None:
+        want = {str(c) for c in chosen}
+        rows = list(fill) + [(nm, cid, n, "other") for nm, cid, n, _k in skip]
+        fill = [r for r in rows if str(r[1]) in want]
+        skip = [r for r in rows if str(r[1]) not in want]
     pile = night.pile()
     left_out = []
     if enterable is not None:
@@ -77,11 +90,11 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None):
         pile = keep
     sets = {}
     if seed is not None:
-        for j, (nm, cid, n, kd) in enumerate(fill, 1):
-            rng = random.Random(SL.contest_seed(seed, j))
+        for nm, cid, n, kd in fill:
+            rng = random.Random(SL.contest_seed(seed, nums[(nm, cid)]))
             sets[(nm, cid)] = (SL.pick150(night, pile, rng, n) if kd == "mini"
                                else SL.draw(pile, rng, n))
-    return night, pile, left_out, fill, skip, by, sets, seed
+    return night, pile, left_out, fill, skip, by, sets, seed, nums
 
 
 def run(proj_text, fields, dk_text, options=None, linestar_text=""):
@@ -160,16 +173,18 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
         return check
 
     try:
-        night, pile, left_out, fill, skip, _by, sets, seed = build_sets(
-            proj_path, lineups_path, dk_path, enterable)
+        night, pile, left_out, fill, skip, _by, sets, seed, nums = build_sets(
+            proj_path, lineups_path, dk_path, enterable,
+            chosen=o.get("contests") if isinstance(o.get("contests"), list) else None)
     except Exception as exc:                                 # noqa: BLE001
         return {"error": f"The stack could not read the files: {exc}", "notes": notes}
     if seed is None:
         return {"error": "The DraftKings file has no game date in it, so the slate "
                          "date cannot be read.", "notes": notes}
     if not fill:
-        return {"error": "No mini-MAX and no 20-entry contest in the DraftKings file. "
-                         "Contests in it: " + "; ".join(f"{nm} ({n})" for nm, _c, n, _k in skip),
+        return {"error": "No contest is ticked." if isinstance(o.get("contests"), list)
+                else "No mini-MAX and no 20-entry contest in the DraftKings file. "
+                     "Tick the contests to fill. Contests in it: " + "; ".join(f"{nm} ({n})" for nm, _c, n, _k in skip),
                 "notes": notes}
     if not pile:
         return {"error": "No lineup of the file passes the conditions.",
@@ -229,7 +244,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
             lus.append(lu)
             ros.append(A._roster(lu, "classic", start_of))
     for nm, _cid, n, _kd in skip:
-        say("info", f"Not filled (not the mini-MAX or a 20-entry contest): {nm} "
+        say("info", f"Not filled: {nm} "
                     f"({n} entr{'y' if n == 1 else 'ies'}). Not in the upload file.")
 
     slots = list(CLASSIC_SLOTS)
@@ -243,7 +258,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
                 "pile": len(pile), "leftOut": len(left_out), "steps": night.steps,
                 "contests": [{"name": nm, "id": cid, "entries": n, "kind": kd,
                               "seed": SL.contest_seed(seed, j)}
-                             for j, (nm, cid, n, kd) in enumerate(fill, 1)]}
+                             for nm, cid, n, kd in fill for j in [nums[(nm, cid)]]]}
     meta = {"slate": datetime.now().astimezone().date().isoformat(), "games": games,
             "files": files, "format": "classic", "slots": slots, "settings": settings,
             "removed": [], "projection": {"source": "stokastic", "columns": rep["matched"]},

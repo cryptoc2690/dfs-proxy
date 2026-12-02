@@ -819,6 +819,13 @@ def auto_ours(n):
     return min(n, AUTO_SMALL_OURS) if n <= SMALL_SET else n // 2
 
 
+def _stack_kind(name):
+    """The stack's own read of a contest name: the mini-MAX, a 20-entry contest,
+    or None (ticked by hand on the page)."""
+    import stack
+    return stack.kind_of(name or "")
+
+
 def _contests(entries):
     """Split a DK export into its contests, in file order. One download carries
     several — a real NBA export held three, including a $0 free contest."""
@@ -3690,7 +3697,8 @@ def _describe(kind, text):
             return {"ok": True, "format": "showdown" if sd else "classic",
                     "teams": sorted({r["team"] for r in dk["pool"].values() if r.get("team")}),
                     "n": big, "ours": auto_ours(big), "size": size,
-                    "contests": [{"id": cid, "name": nm, "entries": len(es)}
+                    "contests": [{"id": cid, "name": nm, "entries": len(es),
+                                  "auto": bool(_stack_kind(nm))}
                                  for cid, nm, es in _contests(dk["entries"])],
                     "msg": f"{(c.get('contest') or '').strip()} — {big} lineups"
                            + (f", ~{size:,} entries" if size else "")

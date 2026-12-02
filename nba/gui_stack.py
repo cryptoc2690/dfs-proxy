@@ -23,6 +23,9 @@ INDEX_HTML = r"""<!doctype html>
     overflow:hidden;text-overflow:ellipsis}
   .slot.ok b{color:var(--good)} .slot.bad b,.slot.bad span{color:var(--bad)}
   .slot input{display:none}
+  #contests{display:none;flex-wrap:wrap;gap:6px 22px;padding:9px 16px;border-top:1px solid var(--line);font-size:13px}
+  #contests label{cursor:pointer;white-space:nowrap} #contests input{margin-right:6px;vertical-align:-1px}
+  #contests .muted{font-size:12px}
   #bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;
     border-top:1px solid var(--line)}
   button{font:inherit;font-size:14px;border-radius:8px;border:1px solid var(--line);
@@ -58,6 +61,7 @@ INDEX_HTML = r"""<!doctype html>
     <div class="slot" data-k="field"><b>2 · Stokastic lineup file</b><span>drop or click (the whole file)</span><input type="file" accept=".csv"></div>
     <div class="slot" data-k="dk"><b>3 · DK entries file</b><span>drop or click (the current export for late swap)</span><input type="file" accept=".csv"></div>
   </div>
+  <div id="contests"></div>
   <div id="bar">
     <button id="go" class="main" disabled>Build lineups</button>
     <button id="dl" style="display:none">&#8595; Upload file</button>
@@ -80,8 +84,19 @@ const files = {proj:null, field:null, dk:null}, fileNames = {};
 let result = null, swapResult = null;
 let views = [], before = null, tab = 0, expLabel = '';
 
+let contests = [];
+function ticked(){ return contests.filter(c => c.on).map(c => c.id); }
+function drawContests(list){
+  const was = {}; contests.forEach(c => { was[c.id] = c.on; });
+  contests = (list || []).map(c => ({id:c.id, name:c.name, entries:c.entries, on: was[c.id] == null ? !!c.auto : was[c.id]}));
+  const el = $('#contests');
+  el.style.display = contests.length ? 'flex' : 'none';
+  el.innerHTML = contests.map((c, i) => '<label><input type="checkbox" data-i="' + i + '"' + (c.on ? ' checked' : '') + '>'
+    + esc(c.name) + ' <span class="muted">· ' + c.entries + '</span></label>').join('');
+  el.querySelectorAll('input').forEach(b => b.addEventListener('change', () => { contests[+b.dataset.i].on = b.checked; ready(); }));
+}
 function ready(){
-  $('#go').disabled = !(files.proj && files.field && files.dk);
+  $('#go').disabled = !(files.proj && files.field && files.dk && (!contests.length || ticked().length));
   $('#ls').disabled = !(files.proj && files.dk);
 }
 document.querySelectorAll('.slot').forEach(el => {
@@ -97,8 +112,8 @@ document.querySelectorAll('.slot').forEach(el => {
         const res = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json'},
           body: JSON.stringify({kind:k, text:text})});
         const d = await res.json();
-        if(d.ok){ files[k] = text; fileNames[k] = f.name; mark('ok', '✓ ' + f.name + ' — ' + d.msg); }
-        else { files[k] = null; mark('bad', '✗ ' + f.name + ' — ' + d.msg); }
+        if(d.ok){ files[k] = text; fileNames[k] = f.name; mark('ok', '✓ ' + f.name + ' — ' + d.msg); if(k === 'dk') drawContests(d.contests); }
+        else { files[k] = null; if(k === 'dk') drawContests([]); mark('bad', '✗ ' + f.name + ' — ' + d.msg); }
       } catch(err){ files[k] = text; fileNames[k] = f.name; mark('ok', '✓ ' + f.name); }
       ready();
     };
@@ -152,7 +167,7 @@ $('#go').addEventListener('click', async () => {
   const b = $('#go'); busy(b, 'Building…'); $('#dl').style.display = 'none'; result = null;
   try {
     const res = await fetch('/api/build', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({proj: files.proj, field: files.field, dk: files.dk, options: {fileNames: fileNames}})});
+      body: JSON.stringify({proj: files.proj, field: files.field, dk: files.dk, options: contests.length ? {fileNames: fileNames, contests: ticked()} : {fileNames: fileNames}})});
     const d = await res.json(); result = d;
     if(d.error){ msgs((d.notes || []).filter(n => n.type === 'warn').map(n => n.text), d.error); $('#line').textContent = ''; }
     else {
