@@ -206,7 +206,7 @@ INDEX_HTML = r"""<!doctype html>
   <div class="fslot req" id="s_proj"><b>1 · Stokastic projections</b>
     <span class="fstate">required — Pre-Contest or Data Hub export, drop or click</span></div>
   <div class="fslot req" id="s_field"><b>2 · Stokastic lineups</b>
-    <span class="fstate">the 150 uses them on 5+ games — drop one or more</span></div>
+    <span class="fstate">required: Stokastic's whole lineup file. The lineups are made from it</span></div>
   <div class="fslot req" id="s_dk"><b>3 · DK entries export</b>
     <span class="fstate">needed to upload — drop or click</span></div>
   <div class="fslot" id="s_ls"><b>4 · LineStar <span style="opacity:.6">(optional)</span></b>
@@ -1355,7 +1355,8 @@ function renderSwap(r){
   let h = '';
   (r.notes||[]).forEach(n => { h += '<div class="note '+n.type+'">'+esc(n.text)+'</div>'; });
   h += '<div class="cards">' + card(r.changed+' of '+r.entries, 'lineups to change')
-     + (r.outsOnly ? card('outs and late news', 'policy: players who are out get replaced; a new starter goes in where he is the better play')
+     + (r.policy ? card(r.policy, r.policyText || 'policy')
+        : r.outsOnly ? card('outs and late news', 'policy: players who are out get replaced; a new starter goes in where he is the better play')
         : card(r.mode === 'news' ? 'news only' : (r.noNewsSwaps ? 'free + bars' : 'bad news only'), 'policy')
           + card('+'+r.bars.news+' / '+(r.bars.noNews ? '+'+r.bars.noNews : 'off'), 'bar: news / no news'))
      + (r.winLine ? card(r.winLine, 'projected FINAL top-1% line') : '') + '</div>';

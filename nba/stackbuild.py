@@ -1,0 +1,576 @@
+"""The stack build behind the tool's page (NBA Stack Handover Report 12-02).
+
+The method is the data chat's and is NOT written here: `stack_lib.py` and
+`stack.py` are its files, copied in unchanged, and this module only feeds them
+the page's uploads and turns their lineups into the tool's own objects, so the
+upload file, the checks and the build log are the tool's as before.
+
+Before lock (`run`): the player list, Stokastic's whole lineup file through the
+conditions, chop 4 on every passing lineup, then the mini-MAX's entries spread
+apart and each 20-entry contest drawn with no spread. Nothing is typed: the
+contests, their entry counts and the seed (the slate date) come from the DK
+entries file.
+
+After lock (`swap`): a ruled-out player is replaced. Nothing else moves.
+
+One thing the tool adds, and only when it is needed: a pile lineup that cannot
+be entered on DraftKings (a player with no DK id, or DK's own positions will
+not seat the eight) is left out of the pile before the picks, and said. On the
+six check nights of the handover none is, so the picks match pick for pick.
+"""
+
+from __future__ import annotations
+
+import collections
+import glob
+import itertools
+import json
+import os
+import random
+import tempfile
+from datetime import datetime
+
+import classic as C
+import stack as ST
+import stack_lib as SL
+from dk import CLASSIC_SLOTS, SALARY_CAP
+
+SOURCE = "stack"
+RECORD = "stack.json"
+# After lock: if more than this share of the players still open read as ruled
+# out, the newer projections file is the wrong file, not a wave of news.
+MAX_OUT_SHARE = 0.25
+MAX_OUT_FLOOR = 8
+
+
+def _write(folder, name, text):
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write((text or "").lstrip("﻿"))
+    return path
+
+
+# ------------------------------------------------------------------ before lock
+def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None):
+    """The method, start to finish, from three paths.
+
+    -> (night, pile, left_out, fill, skip, by, sets, seed)
+    fill = [(contest name, contest id, entries, kind)] in seed order; sets =
+    {(name, id): [lineup]}. `enterable(night)` -> a test of one lineup: "" or why
+    DK would refuse it.
+    """
+    night = SL.Night(proj_path, lineups_path)
+    ents, _ids, _tip, _team_tip, _dkpos, day = ST.read_dk([dk_path])
+    seed = day if seed is None else seed
+    fill, skip, by = ST.contests_of(ents)
+    pile = night.pile()
+    left_out = []
+    if enterable is not None:
+        check = enterable(night)
+        keep = []
+        for lu in pile:
+            why = check(lu)
+            if why:
+                left_out.append((lu, why))
+            else:
+                keep.append(lu)
+        pile = keep
+    sets = {}
+    if seed is not None:
+        for j, (nm, cid, n, kd) in enumerate(fill, 1):
+            rng = random.Random(SL.contest_seed(seed, j))
+            sets[(nm, cid)] = (SL.spread(night, pile, rng, n) if kd == "mini"
+                               else SL.draw(pile, rng, n))
+    return night, pile, left_out, fill, skip, by, sets, seed
+
+
+def run(proj_text, fields, dk_text, options=None, linestar_text=""):
+    """The page's Build button. Same answer shape as app.run_build."""
+    import app as A
+    import newbuild as NB
+    from sources import read_dk_entries, read_projections, stokastic_problem
+
+    o = dict(options or {})
+    notes = []
+
+    def say(kind, text, tag=None, label=None):
+        notes.append({"type": kind, "text": text, "tag": tag, "label": label})
+
+    fields = [t for t in (fields if isinstance(fields, list) else [fields]) if (t or "").strip()]
+    players, rep = read_projections(proj_text or "")
+    if rep.get("error"):
+        return {"error": f"Projections file: {rep['error']}"}
+    why_not = stokastic_problem(rep)
+    if why_not and not o.get("allowNonStokastic"):
+        return {"error": f"Not building: the projections file in slot 1 is not "
+                         f"Stokastic's — {why_not}.", "notes": notes}
+    old_day = None if o.get("allowOldSlate") else A._old_slate(players)
+    if old_day:
+        return {"error": "Not building: " + A._old_slate_msg(old_day, players), "notes": notes}
+    if not fields:
+        return {"error": "Drop Stokastic's lineup file (the whole file). The build is "
+                         "made from its lineups.", "notes": notes}
+    if not (dk_text or "").strip():
+        return {"error": "Drop the DraftKings entries file. The contests, how many "
+                         "lineups each gets and the slate date come from it.", "notes": notes}
+    dk = read_dk_entries(dk_text)
+    if not dk.get("entries"):
+        return {"error": "The DraftKings file has no entry rows.", "notes": notes}
+    if not dk.get("pool"):
+        return {"error": "The DK file has entry rows but no player pool, so it is an "
+                         "upload file, not DK's export. Download the entries file again.",
+                "notes": notes}
+    if tuple(dk["slots"]) != CLASSIC_SLOTS:
+        return {"error": f"The DK file's slots are {', '.join(dk['slots'])}, not DK's NBA "
+                         f"classic slots.", "notes": notes}
+    NB.save_pull(proj_text, "build")
+    say("info", f"Projections: {rep['players']} players.", "check",
+        f"Stokastic projections ({rep['players']} players)")
+    hit, miss, _no_cpt = A._attach_dk(players, dk, fields)
+    if hit < 0.8 * (hit + len(miss)):
+        return {"error": f"Only {hit} of {hit + len(miss)} players matched the DK entries "
+                         f"file — almost certainly the wrong slate's export.", "notes": notes}
+    say("good", f"DK entries: {len(dk['entries'])} entries, {hit} player IDs matched.",
+        "check", f"DK entries ({len(dk['entries'])}, {hit} player IDs matched)")
+    if len(fields) > 1:
+        say("info", f"{len(fields)} lineup files were dropped; the first one is used.")
+
+    by_key = {}
+    for p in players:
+        by_key.setdefault(SL.key(p.name), p)
+    games = sorted({p.game for p in players if "@" in (p.game or "") and p.proj > 0
+                    and str(p.dk_id).isdigit()})
+
+    tmp = tempfile.mkdtemp(prefix="nba_stack_")
+    proj_path = _write(tmp, "proj.csv", proj_text)
+    lineups_path = _write(tmp, "lineups.csv", fields[0])
+    dk_path = _write(tmp, "dk.csv", dk_text)
+
+    no_id = collections.Counter()
+
+    def enterable(night_):
+        def check(lu):
+            ps = [by_key.get(night_.keys[i]) for i in lu]
+            gone = [night_.NAME[i] for i, p in zip(lu, ps)
+                    if p is None or not str(p.dk_id).isdigit()]
+            if gone:
+                no_id.update(gone)
+                return "no DK id: " + ", ".join(gone)
+            return C.legal(ps)
+        return check
+
+    try:
+        night, pile, left_out, fill, skip, _by, sets, seed = build_sets(
+            proj_path, lineups_path, dk_path, enterable)
+    except Exception as exc:                                 # noqa: BLE001
+        return {"error": f"The stack could not read the files: {exc}", "notes": notes}
+    if seed is None:
+        return {"error": "The DraftKings file has no game date in it, so the slate "
+                         "date cannot be read.", "notes": notes}
+    if not fill:
+        return {"error": "No mini-MAX and no 20-entry contest in the DraftKings file. "
+                         "Contests in it: " + "; ".join(f"{nm} ({n})" for nm, _c, n, _k in skip),
+                "notes": notes}
+    if not pile:
+        return {"error": "No lineup of the file passes the conditions and chop 4.",
+                "notes": notes}
+
+    steps = dict(night.steps)
+    say("info", f"{len(games)} games.", "check", f"{len(games)} games")
+    say("info", "Core: " + " and ".join(night.P[k]["name"] for k in night.core_keys if k)
+        + f" (together in {night.core_together:,} of the file's lineups).", "check",
+        "core " + " + ".join(night.P[k]["name"] for k in night.core_keys if k))
+    say("info", f"Player list: {len(night.allowed)} of the file's {len(night.used)} players. "
+                f"Lineups: {night.file_rows:,} in the file, {len(night.passing):,} pass the "
+                f"conditions, {len(pile) + len(left_out):,} after chop 4.", "check",
+        f"{len(pile):,} lineups to pick from")
+    if night.skipped:
+        say("warn", f"{night.skipped} lineup rows of the file name a player who is not in "
+                    f"the projections file and were skipped.")
+    if left_out:
+        who = ", ".join(f"{nm} ({n})" for nm, n in no_id.most_common(6))
+        say("warn" if len(left_out) > 0.05 * (len(pile) + len(left_out)) else "info",
+            f"{len(left_out)} lineups left out of the pile: DraftKings would not take them"
+            + (f" (no DK id for {who})" if who else
+               " (" + "; ".join(sorted({w for _lu, w in left_out})) + ")")
+            + ".")
+
+    # The tool's own objects, entry by entry.
+    def lineup_of(lu):
+        return C.Lineup([by_key[night.keys[i]] for i in lu], source=SOURCE)
+
+    start_of = lambda p: p.start or ""
+    ents, lus, ros, per_contest = [], [], [], []
+    by_c = collections.OrderedDict()
+    for e in dk["entries"]:
+        by_c.setdefault((e["contest"], e["contest_id"]), []).append(e)
+    for nm, cid, n, kd in fill:
+        es = by_c.get((nm, cid)) or []
+        picks = [lineup_of(lu) for lu in sets[(nm, cid)]]
+        if len(picks) < len(es):
+            say("warn", f"{nm}: only {len(picks)} lineups for {len(es)} entries; the rest "
+                        f"are not filled.")
+        say("info", f"{nm}: {min(len(picks), len(es))} entries, "
+                    f"{'spread apart' if kd == 'mini' else 'no spread'}.", "check",
+            f"{nm[:28]} ({min(len(picks), len(es))})")
+        per_contest.append((nm, picks[:len(es)]))
+        for e, lu in zip(es, picks):
+            ents.append(e)
+            lus.append(lu)
+            ros.append(A._roster(lu, "classic", start_of))
+    for nm, _cid, n, _kd in skip:
+        say("info", f"Not filled (not the mini-MAX or a 20-entry contest): {nm} "
+                    f"({n} entr{'y' if n == 1 else 'ies'}). Not in the upload file.")
+
+    slots = list(CLASSIC_SLOTS)
+    names = o.get("fileNames") or {}
+    files = {k: {"name": names.get(k), "sha1": A._fingerprint(t)}
+             for k, t in (("proj", proj_text), ("field", fields[0]), ("dk", dk_text),
+                          ("linestar", linestar_text)) if (t or "").strip()}
+    settings = {"build": "stack", "rules": dict(night.R), "seed": seed,
+                "core": [night.P[k]["name"] for k in night.core_keys if k],
+                "list": len(night.allowed), "passing": len(night.passing),
+                "pile": len(pile), "leftOut": len(left_out), "steps": night.steps,
+                "contests": [{"name": nm, "id": cid, "entries": n, "kind": kd,
+                              "seed": SL.contest_seed(seed, j)}
+                             for j, (nm, cid, n, kd) in enumerate(fill, 1)]}
+    meta = {"slate": datetime.now().astimezone().date().isoformat(), "games": games,
+            "files": files, "format": "classic", "slots": slots, "settings": settings,
+            "removed": [], "projection": {"source": "stokastic", "columns": rep["matched"]},
+            "contest_state": {}}
+    dk_csv = None
+    problems = A._check_upload(ents, ros, slots, "classic", dk)
+    if problems:
+        say("warn", f"NOT writing an upload file — {len(problems)} problem(s) DraftKings "
+                    f"would reject:")
+        for line in problems[:12]:
+            say("warn", "    " + line)
+    else:
+        dk_csv = A._dk_rows(ents, ros, "Entry ID,Contest Name,Contest ID,Entry Fee,"
+                            + ",".join(slots), "classic")
+        say("good", f"Upload file checked: {len(ents)} rows, every player ID valid for its "
+                    f"slot, no repeats, none over the cap.", "check", "upload file valid")
+        meta["entry_ids"] = [e["entry_id"] for e in ents]
+        meta["contest_ids"] = [e["contest_id"] for e in ents]
+    folder = NB.save_inputs({"proj.csv": proj_text, "dk.csv": dk_text,
+                             "linestar.csv": linestar_text, "lineups_1.csv": fields[0]},
+                            {"options": {k: v for k, v in o.items() if k != "fieldMore"},
+                             "settings": settings})
+    if folder and dk_csv:
+        try:
+            with open(os.path.join(folder, RECORD), "w", encoding="utf-8") as fh:
+                json.dump({"ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+                           "seed": seed, "entry_ids": meta["entry_ids"],
+                           "contest_ids": sorted({e["contest_id"] for e in ents}),
+                           "ids": {str(by_key[k].dk_id): k for k in night.keys
+                                   if k in by_key and str(by_key[k].dk_id).isdigit()}}, fh)
+        except OSError:
+            say("warn", "The record for late swap was not saved; late swap will not find "
+                        "this build.")
+    err = A._log(lus, ros, meta)
+    if err:
+        say("warn", err + " Grading reads that log, so this night will not be gradable.")
+
+    show = per_contest[0][1] if per_contest else []
+    show_ros = ros[:len(show)]
+    used = collections.Counter(p.dk_id for lu in show for p in lu.players)
+    pct = lambda p: round(100.0 * used.get(p.dk_id, 0) / max(1, len(show)))
+    views = [{"label": f"All entries ({len(lus)})", "n": len(lus),
+              "exposure": A._exposure(lus, "classic")}]
+    for nm, picks in per_contest:
+        views.append({"label": f"{nm} ({len(picks)})", "n": len(picks),
+                      "exposure": A._exposure(picks, "classic")})
+    info = {
+        "checks": [x["label"] for x in notes if x.get("tag") == "check"],
+        "problems": [x["text"].strip() for x in notes if x["type"] == "warn"],
+        "shown": [x for x in notes if x["type"] != "warn" and not x.get("tag")],
+        "zeroes": [], "overweights": [], "cores": [], "coreGame": None,
+        "adds": {"cheap": [], "mid": [], "stud": []},
+        "mostUsed": [{"name": p.name, "n": used[p.dk_id], "pct": pct(p),
+                      "field": round(p.ownership)}
+                     for p in sorted((q for q in players if used.get(q.dk_id)),
+                                     key=lambda q: -used[q.dk_id])[:6]],
+    }
+    shapes = collections.Counter(lu.shape_label() for lu in show)
+    return {
+        "info": info, "notes": notes, "coach": [], "format": "classic",
+        "teams": sorted({p.team for p in players if p.team}), "games": games,
+        "summary": {"n": len(show), "arms": {SOURCE: len(show)},
+                    "shapeLabel": "biggest game / team block",
+                    "splits": dict(shapes.most_common(8)), "captains": 0, "topCaptains": [],
+                    "salaryLo": min(lu.salary for lu in show),
+                    "salaryHi": max(lu.salary for lu in show),
+                    "projAvg": round(sum(lu.proj for lu in show) / len(show), 1),
+                    "ownAvg": round(sum(lu.own_sum for lu in show) / len(show), 1),
+                    "distinct": len(used), "dupeAvg": 0.0, "small": None},
+        "exposure": A._exposure(show, "classic"),
+        "exposures": views,
+        "lineups": [A._lineup_payload(lu, r, "classic", slots) for lu, r in zip(show, show_ros)],
+        "dkCsv": dk_csv,
+        "logPath": A.LOG_PATH,
+    }
+
+
+# ------------------------------------------------------------------- after lock
+def outs_pass(night, lu, pj, out, is_open, fits_after):
+    """stack_lib.outs_pass, with DraftKings' own test of the changed lineup.
+
+    The same order and the same choice: each open player of the lineup who is
+    ruled out (highest lock projection first, then by name) is replaced by the
+    open list player with the highest projection in the newer file (ties: the
+    cheaper, then the name) who is not in the lineup, is not ruled out, and
+    leaves a lineup DraftKings takes. `fits_after(before, after)` is that last
+    test: $50,000 or less and the eight seat, with every locked player staying
+    in his seat. Nobody fits: he stays. -> (lineup, [(out, in)])"""
+    cands = [i for i in night.allowed if is_open(i) and i not in out and pj[i] > 0]
+    cands.sort(key=lambda i: (-pj[i], night.SAL[i], night.NAME[i]))
+    lu = list(lu)
+    log = []
+    for a in sorted((i for i in lu if is_open(i) and i in out),
+                    key=lambda i: (-night.PJ[i], night.NAME[i])):
+        room = night.R["cap"] - sum(night.SAL[i] for i in lu) + night.SAL[a]
+        for b in cands:
+            if b in lu or night.SAL[b] > room:
+                continue
+            new = [b if x == a else x for x in lu]
+            if fits_after(lu, new):
+                lu = new
+                log.append((a, b))
+                break
+    return tuple(lu), log
+
+
+def find_build(entry_ids, log_dir=None):
+    """The newest stack build whose entries are in this DK export. -> (folder, record)"""
+    import newbuild as NB
+    want = {str(x) for x in entry_ids}
+    paths = sorted(glob.glob(os.path.join(log_dir or NB.LOG_DIR, "inputs", "*", "*", RECORD)),
+                   reverse=True)
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                rec = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if want & {str(x) for x in rec.get("entry_ids") or []}:
+            return os.path.dirname(path), rec
+    return None, None
+
+
+def _seat(before, after, locked, eligible, start_of):
+    """The changed lineup in DK slot order, every locked player in his seat.
+
+    before/after: players in slot order (after = before with players replaced
+    in place). -> the seated list, or None if DraftKings would not take it."""
+    if all(s in eligible(p) for s, p in zip(CLASSIC_SLOTS, after)):
+        return list(after)
+    fixed = {q: p for q, p in enumerate(after) if locked(p)}
+    free_seats = [q for q in range(len(after)) if q not in fixed]
+    free = [after[q] for q in free_seats]
+    best, best_worth = None, None
+    for perm in itertools.permutations(free):
+        if not all(CLASSIC_SLOTS[q] in eligible(p) for q, p in zip(free_seats, perm)):
+            continue
+        seated = list(after)
+        for q, p in zip(free_seats, perm):
+            seated[q] = p
+        at = dict(zip(CLASSIC_SLOTS, seated))
+        gf = sorted((start_of(at["G"]), start_of(at["F"])), reverse=True)
+        worth = (start_of(at["UTIL"]), gf[0], gf[1])
+        if best is None or worth > best_worth:
+            best, best_worth = seated, worth
+    return best
+
+
+def swap(proj_text, dk_text, options=None, log_dir=None):
+    """The page's Late swap button, for a slate the stack built.
+
+    -> the answer the page shows, or None when no stack build holds these
+    entries (the caller then runs the old late swap)."""
+    import lateswap as LS
+    import newbuild as NB
+    from sources import read_dk_entries, read_projections
+
+    dk = read_dk_entries(dk_text) if (dk_text or "").strip() else None
+    if not dk or not dk.get("entries"):
+        return None
+    folder, rec = find_build([e["entry_id"] for e in dk["entries"]], log_dir)
+    if not rec:
+        return None
+    notes = []
+
+    def say(kind, text):
+        notes.append({"type": kind, "text": text})
+
+    lock_proj = os.path.join(folder, "proj.csv")
+    lock_lineups = os.path.join(folder, "lineups_1.csv")
+    if not (os.path.exists(lock_proj) and os.path.exists(lock_lineups)):
+        return {"error": "The build's saved files are missing, so the list it was built "
+                         "from cannot be read again.", "notes": notes}
+    if not (proj_text or "").strip():
+        return {"error": "Drop the newest Stokastic projections file.", "notes": notes}
+    newer, nrep = read_projections(proj_text)
+    if nrep.get("error"):
+        return {"error": f"Projections file: {nrep['error']}", "notes": notes}
+    NB.save_pull(proj_text, "lateswap")
+    night = SL.Night(lock_proj, lock_lineups)
+    tmp = tempfile.mkdtemp(prefix="nba_stack_swap_")
+    pj, ruled = SL.newer_table(night, _write(tmp, "newer.csv", proj_text))
+
+    key_of = {str(k): v for k, v in (rec.get("ids") or {}).items()}       # dk id -> key
+    idx_of = {pid: night.ix[k] for pid, k in key_of.items() if k in night.ix}
+    pid_of = {i: pid for pid, i in idx_of.items()}
+    pool_by_id = {str(r["dk_id"]): r for r in dk["pool"].values() if r.get("dk_id")}
+    lock_players, _rep = read_projections(open(lock_proj, encoding="utf-8").read())
+    obj = {}
+    for p in lock_players:
+        obj.setdefault(SL.key(p.name), p)
+
+    def player(i):
+        """The tool's player for a night index, with DK's id, positions and tip."""
+        p = obj.get(night.keys[i])
+        r = pool_by_id.get(pid_of.get(i, ""))
+        if p is not None and r and not getattr(p, "_dk_set", False):
+            p.dk_id = r["dk_id"]
+            if r.get("eligible"):
+                p.eligible = set(r["eligible"])
+            p.start = r.get("start") or ""
+            p._dk_set = True
+        return p
+
+    def is_open(i):
+        r = pool_by_id.get(pid_of.get(i, ""))
+        return bool(r) and not r.get("locked")
+
+    open_list = [i for i in night.allowed if is_open(i)]
+    out_open = [i for i in open_list if i in ruled]
+    if len(out_open) > max(MAX_OUT_FLOOR, MAX_OUT_SHARE * len(open_list)):
+        return {"error": f"Not swapping: {len(out_open)} of the {len(open_list)} players "
+                         f"still open read as ruled out in that projections file. That is "
+                         f"the wrong file, not news. Drop the newest Stokastic projections "
+                         f"file for this slate.", "notes": notes}
+    if not open_list:
+        say("info", "Every game has tipped. Nothing can move.")
+    say("info", "Ruled out and still open: "
+        + (", ".join(sorted(night.NAME[i] for i in out_open)) if out_open else "nobody") + ".")
+
+    built = {str(c) for c in rec.get("contest_ids") or []}
+    header = "Entry ID,Contest Name,Contest ID,Entry Fee," + ",".join(CLASSIC_SLOTS)
+    eligible = lambda p: p.eligible
+    start_of = lambda p: p.start or ""
+    swaps, left = [], collections.Counter()
+    stand = collections.OrderedDict()          # contest -> [(players before, players after)]
+
+    def view(ps, locked_ids):
+        return [{"slot": s, "name": p.name, "team": p.team, "salary": p.salary,
+                 "proj": round(p.proj, 1), "own": round(p.ownership, 1),
+                 "locked": str(p.dk_id) in locked_ids, "core": False, "offPool": False}
+                for s, p in zip(CLASSIC_SLOTS, ps)]
+
+    for e in dk["entries"]:
+        cells = e.get("cells") or []
+        if str(e["contest_id"]) not in built:
+            left[e["contest"]] += 1
+            continue
+        if len(cells) != len(CLASSIC_SLOTS) or not all(cells):
+            continue
+        row = {"entryId": e["entry_id"], "contest": e["contest"], "banked": None,
+               "timeLeft": None, "projFinal": None, "pct": None, "gain": None,
+               "keep": True, "forced": True, "news": [], "out": [], "in": [],
+               "rowBefore": LS._dk_line(e, [{"name": c["name"], "dk_id": c["dk_id"]}
+                                           for c in cells])}
+        row["rowAfter"] = row["rowBefore"]
+        unknown = [c["name"] for c in cells if str(c["dk_id"]) not in idx_of]
+        if unknown:
+            row["hold"] = "not the build's lineup (" + ", ".join(unknown) + "): left alone"
+            swaps.append(row)
+            continue
+        lu = tuple(idx_of[str(c["dk_id"])] for c in cells)
+        locked_ids = {str(c["dk_id"]) for c in cells if c.get("locked")} | {
+            pid_of[i] for i in lu if not is_open(i)}
+        before = [player(i) for i in lu]
+        row["before"] = view(before, locked_ids)
+        row["after"] = row["before"]
+        pair = [before, before]
+        stand.setdefault(e["contest"], []).append(pair)
+
+        def fits_after(old, new, _before=before, _lu=lu):
+            if sum(night.SAL[i] for i in new) > SALARY_CAP:
+                return False
+            ps = [player(i) for i in new]
+            if any(p is None or not str(p.dk_id).isdigit() for p in ps) or C.legal(ps):
+                return False
+            return _seat(None, ps, lambda p: str(p.dk_id) in locked_ids, eligible,
+                         start_of) is not None
+
+        new_lu, log = outs_pass(night, lu, pj, ruled, is_open, fits_after)
+        stuck = [night.NAME[i] for i in new_lu if i in ruled and is_open(i)]
+        if not log:
+            row["hold"] = ("ruled out, and nobody on the list fits in his place: "
+                           + ", ".join(stuck)) if stuck else "nobody in this lineup is ruled out"
+            swaps.append(row)
+            continue
+        after = _seat(before, [player(i) for i in new_lu],
+                      lambda p: str(p.dk_id) in locked_ids, eligible, start_of)
+        moved = [b.name for q, (b, a) in enumerate(zip(before, after))
+                 if str(b.dk_id) in locked_ids and a is not b]
+        if after is None or moved:
+            row["error"] = "the changed lineup would not seat on DraftKings; left as entered"
+            swaps.append(row)
+            continue
+        pair[1] = after
+        row.update(keep=False, out=[night.NAME[a] for a, _b in log],
+                   **{"in": [night.NAME[b] for _a, b in log]},
+                   news=[f"{night.NAME[a]} ruled out" for a, _b in log]
+                        + ([f"{', '.join(stuck)} ruled out too, nobody fits"] if stuck else []),
+                   after=view(after, locked_ids),
+                   rowAfter=LS._dk_line(e, [{"name": getattr(p, "dk_name", "") or p.name,
+                                             "dk_id": p.dk_id} for p in after]))
+        swaps.append(row)
+    for nm, n in left.items():
+        say("info", f"Left alone, not built by the stack: {nm} ({n} "
+                    f"entr{'y' if n == 1 else 'ies'}). Not in the upload file.")
+    changed = sum(1 for s in swaps if not s["keep"])
+    lines = [header] + [s["rowAfter"] for s in swaps]
+
+    def views(k):
+        """Exposure as the lineups stand (k = 0 as entered, 1 with the swaps)."""
+        import app as A
+        sets = [(nm, [C.Lineup(list(pr[k]), source=SOURCE) for pr in prs])
+                for nm, prs in stand.items()]
+        every = [lu for _nm, lus in sets for lu in lus]
+        out_ = [{"label": f"All entries ({len(every)})", "n": len(every),
+                 "exposure": A._exposure(every, "classic")}]
+        return out_ + [{"label": f"{nm} ({len(lus)})", "n": len(lus),
+                        "exposure": A._exposure(lus, "classic")} for nm, lus in sets]
+
+    moves = collections.Counter((o_, i_) for s in swaps if not s["keep"]
+                                for o_, i_ in zip(s["out"], s["in"]))
+    stuck_rows = [s for s in swaps if s.get("error") or "nobody on the list fits"
+                  in (s.get("hold") or "")]
+    out = {"notes": notes, "entries": len(swaps), "changed": changed, "swaps": swaps,
+           "outsOnly": True, "policy": "ruled-out players only",
+           "policyText": "policy: a ruled-out player is replaced; nothing else moves",
+           "winLine": None, "csvHeader": header, "dkCsv": "\n".join(lines) + "\n",
+           "contests": [], "leftAlone": [], "stack": True,
+           "exposures": views(1) if stand else [],
+           "exposuresBefore": views(0) if stand else [],
+           "ruledOut": sorted(night.NAME[i] for i in out_open),
+           "moves": [{"out": o_, "in": i_, "n": n} for (o_, i_), n in moves.most_common()],
+           "stuck": [{"entryId": s["entryId"], "contest": s["contest"],
+                      "why": s.get("error") or s.get("hold")} for s in stuck_rows]}
+    try:
+        now = datetime.now().astimezone()
+        dest = os.path.join(log_dir or NB.LOG_DIR, "stack_swaps", now.strftime("%Y-%m-%d"),
+                            now.strftime("%H%M%S"))
+        os.makedirs(dest, exist_ok=True)
+        _write(dest, "proj.csv", proj_text)
+        _write(dest, "dk.csv", dk_text)
+        with open(os.path.join(dest, "swap.json"), "w", encoding="utf-8") as fh:
+            json.dump({"build": folder, "ruledOutOpen": sorted(night.NAME[i] for i in out_open),
+                       "entries": len(swaps), "changed": changed,
+                       "changes": [{"entry": s["entryId"], "out": s["out"], "in": s["in"]}
+                                   for s in swaps if not s["keep"]]}, fh, indent=1)
+    except OSError:
+        pass
+    return out

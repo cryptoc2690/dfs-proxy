@@ -1166,6 +1166,22 @@ def weak_preview(proj_text, options=None):
                          "games": n_games}}
 
 
+# The build the page's button runs (Stack Handover report, Dec 2): Stokastic's
+# whole lineup file through the conditions and chop 4, the 150 spread apart,
+# each 20 drawn at random; after lock a ruled-out player is replaced
+# (stackbuild.py, stack_lib.py, stack.py). False = the build as it was. Showdown
+# and run_build itself (the grader, the replays) are not touched.
+STACK_BUILD = True
+
+
+def _showdown_ask(p):
+    """True when the request is a showdown slate (the stack is classic only)."""
+    if ((p.get("options") or {}).get("format") or "") == "showdown":
+        return True
+    head = (p.get("dk") or "").lstrip("\ufeff").split("\n", 1)[0]
+    return "CPT" in head.upper().split(",")
+
+
 T1_OFF = ("weakChalkOff", "matchupOff", "leverOff", "liveOff", "g20Off", "g21Off")
 
 # ---- the chalk sheet (Chalk Sheet handover, Nov 20; chalk_sheet.py) ----------
@@ -3717,6 +3733,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path in ("/", "/index.html"):
+            if STACK_BUILD:
+                from gui_stack import INDEX_HTML as page     # the short page; /old = as it was
+            else:
+                page = INDEX_HTML
+            self._send(200, page, "text/html; charset=utf-8")
+        elif self.path == "/old":
             self._send(200, INDEX_HTML, "text/html; charset=utf-8")
         else:
             self._send(404, json.dumps({"error": "not found"}))
@@ -3757,6 +3779,14 @@ class Handler(BaseHTTPRequestHandler):
                 # One run for the whole export: every standings file dropped goes to
                 # its own contest, and only the contests the tool built are swapped.
                 st = [p.get("standings") or ""] + list(p.get("standingsMore") or [])
+                if STACK_BUILD:
+                    # A slate the stack built: a ruled-out player is replaced and
+                    # nothing else moves. None = not a stack build, the old swap runs.
+                    import stackbuild
+                    r = stackbuild.swap(p.get("proj") or "", p.get("dk") or "",
+                                        p.get("options") or {})
+                    if r is not None:
+                        return self._send(400 if r.get("error") else 200, json.dumps(r))
                 r = lateswap.run_late_swap_all(p.get("proj") or "", p.get("dk") or "",
                                                st, p.get("options") or {})
                 return self._send(400 if r.get("error") else 200, json.dumps(r))
@@ -3769,9 +3799,16 @@ class Handler(BaseHTTPRequestHandler):
             if not (p.get("proj") or "").strip():
                 return self._send(400, json.dumps({"error": "Drop the Stokastic "
                                                             "projections CSV first."}))
-            result = run_build(p.get("proj") or "", p.get("field") or "",
-                               p.get("dk") or "", p.get("options") or {},
-                               linestar_text=p.get("linestar") or "")
+            opts = p.get("options") or {}
+            if STACK_BUILD and not opts.get("oldBuild") and not _showdown_ask(p):
+                import stackbuild
+                fields = [p.get("field") or ""] + list(opts.get("fieldMore") or [])
+                result = stackbuild.run(p.get("proj") or "", fields, p.get("dk") or "",
+                                        opts, linestar_text=p.get("linestar") or "")
+            else:
+                result = run_build(p.get("proj") or "", p.get("field") or "",
+                                   p.get("dk") or "", opts,
+                                   linestar_text=p.get("linestar") or "")
             self._send(400 if result.get("error") else 200, json.dumps(result))
         except Exception as exc:                             # noqa: BLE001
             self._send(500, json.dumps({"error": str(exc)}))

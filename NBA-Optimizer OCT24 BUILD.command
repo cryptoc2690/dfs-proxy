@@ -1,11 +1,10 @@
 #!/bin/bash
-# Double-click this to BUILD with the NBA tool exactly as it stood on Oct 24
-# (commit 12a8ecf): half built from your pool by simulation, half Stokastic
-# file lineups. It runs on its own address (port 8024), so the current tool
-# (NBA-Optimizer.command, port 8020) can stay open for the late swap.
+# Double-click this to open the NBA tool EXACTLY as it stood on Oct 24
+# (commit 12a8ecf, nothing changed). It opens at http://127.0.0.1:8024/ so the
+# current tool (NBA-Optimizer.command, port 8020) can be open at the same time.
 # Close the Terminal window (or press Ctrl+C) to stop it.
 
-cd "$HOME/Desktop/dfs-proxy-oct24/nba" || { echo "Can't find the Oct 24 copy at ~/Desktop/dfs-proxy-oct24/nba."; read -r; exit 1; }
+cd "$HOME/dfs-proxy-oct24/nba" || { echo "Can't find the Oct 24 copy at ~/dfs-proxy-oct24/nba."; read -r; exit 1; }
 
 PY=""
 for c in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
@@ -15,5 +14,5 @@ for c in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
 done
 [ -z "$PY" ] && { echo "Python 3 not found."; read -r; exit 1; }
 
-echo "  Launching the Oct 24 NBA build…  (this window can be minimized)"
+echo "  Launching the Oct 24 NBA tool…  (this window can be minimized)"
 PORT=8024 exec "$PY" app.py
