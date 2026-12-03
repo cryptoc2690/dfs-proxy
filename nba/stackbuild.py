@@ -51,7 +51,26 @@ def _write(folder, name, text):
 
 
 # ------------------------------------------------------------------ before lock
-def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chosen=None):
+# The third handover (NBA Beyond The File Report 12-03) as the tool runs it: the
+# handover's own switches, with "no player beyond the 40 most-used" turned ON
+# (the user's choice, Dec 3), and the one-core line at 1.25 times the season
+# average instead of 1.5 (the user's choice, Dec 3, NBA Back Half Report 12-03;
+# check nights in handover4/expected_one_core_125). The handover files are not
+# edited; this dict is the one place the tool's settings differ from them.
+# SL.RULES = as handed over; SL.SECOND = the second handover (every switch off).
+STACK_RULES = dict(SL.RULES, sw_none_beyond=True, star_proj=1.25)
+
+
+def slate_date(day):
+    """The DraftKings file's slate date (20261202) as a date, or None."""
+    try:
+        return datetime.strptime(str(int(day)), "%Y%m%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chosen=None,
+               box=None, rules=None):
     """The method, start to finish, from three paths.
 
     -> (night, pile, left_out, fill, skip, by, sets, seed, nums)
@@ -65,8 +84,17 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chos
     contest number}: the handover's numbers first, then the other contests by
     contest id, so a contest's seed is the same whatever else is ticked.
     """
-    night = SL.Night(proj_path, lineups_path)
     ents, _ids, _tip, _team_tip, _dkpos, day = ST.read_dk([dk_path])
+    # `box(slate date, [(name, team, projection)])` -> (regulars_out, record): the
+    # two box-score inputs of the last-man and one-core switches. Without them
+    # those two switches do nothing and the rest of the build is unchanged.
+    regulars_out = record = None
+    if box is not None and slate_date(day) is not None:
+        P = SL.read_proj(proj_path)
+        regulars_out, record = box(slate_date(day),
+                                   [(v["name"], v["team"], v["proj"]) for v in P.values()])
+    night = SL.Night(proj_path, lineups_path, rules=STACK_RULES if rules is None else rules,
+                     regulars_out=regulars_out, record=record)
     seed = day if seed is None else seed
     fill, skip, by = ST.contests_of(ents)
     skip = sorted(skip, key=lambda r: (int(r[1]) if str(r[1]).isdigit() else 0, r[0]))
@@ -172,10 +200,25 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
             return C.legal(ps)
         return check
 
+    box_info = {}
+
+    def box(today, file_players):
+        import stackbox
+        if not o.get("noBoxSync"):
+            try:
+                import role as RL
+                box_info["sync"] = RL.sync(today)
+            except Exception as exc:                         # noqa: BLE001
+                box_info["sync"] = {"error": str(exc), "missing": []}
+        ro, rec, det = stackbox.inputs(file_players, today)
+        box_info.update(det)
+        return ro, rec
+
     try:
         night, pile, left_out, fill, skip, _by, sets, seed, nums = build_sets(
             proj_path, lineups_path, dk_path, enterable,
-            chosen=o.get("contests") if isinstance(o.get("contests"), list) else None)
+            chosen=o.get("contests") if isinstance(o.get("contests"), list) else None,
+            box=box)
     except Exception as exc:                                 # noqa: BLE001
         return {"error": f"The stack could not read the files: {exc}", "notes": notes}
     if seed is None:
@@ -192,18 +235,47 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
 
     steps = dict(night.steps)
     say("info", f"{len(games)} games.", "check", f"{len(games)} games")
-    say("info", "Core: " + " and ".join(night.P[k]["name"] for k in night.core_keys if k)
-        + f" (together in {night.core_together:,} of the file's lineups).", "check",
-        "core " + " + ".join(night.P[k]["name"] for k in night.core_keys if k))
+    nm_of = lambda ks: [night.P[k]["name"] for k in ks if k]
+    core_now, core_file = nm_of(night.core_keys), nm_of(night.file_core)
+    if core_now != core_file:
+        say("info", "Core: " + " and ".join(core_now) + ". The file's pair is "
+            + " and ".join(core_file) + "; " + " and ".join(nm_of(night.boosted))
+            + (" is" if len(night.boosted) == 1 else " are")
+            + " projected at %g times the season average or more, so " % night.R0["star_proj"]
+            + ("the other one is the core alone." if len(core_now) == 1
+               else "the core is the next pair."), "check",
+            "core " + " + ".join(core_now) + " (file's pair: " + " + ".join(core_file) + ")")
+    else:
+        say("info", "Core: " + " and ".join(core_now)
+            + f" (together in {night.core_together:,} of the file's lineups).", "check",
+            "core " + " + ".join(core_now))
+    if night.last_man is not None:
+        lm = night.last_man
+        out_names = ", ".join(n for n, _m in (box_info.get("teams") or {}).get(
+            (night.TEAM[lm] or "").upper(), []))
+        say("info", f"Last man: {night.NAME[lm]} ({night.OWN[lm]:.0f}% owned) is in every "
+                    f"lineup. Out for {night.TEAM[lm]}: {out_names}.", "check",
+            f"last man: {night.NAME[lm]}")
+    sync = box_info.get("sync") or {}
+    if not box_info.get("days"):
+        say("warn", "No box scores are saved, so the last-man and one-core rules did "
+                    "nothing in this build.")
+    elif sync.get("error") or sync.get("missing"):
+        say("warn", f"The box scores are not up to date (newest saved: {box_info.get('last')}"
+                    + (f"; {sync['error']}" if sync.get("error") else "")
+                    + "). The last-man and one-core rules read what is saved.")
+    for name, left in night.not_applied:
+        say("info", f"Not applied tonight ({name.replace('_', ' ')}): it would leave "
+                    f"{left} lineups, under {night.R['min_pile']}.")
     say("info", f"Player list: {len(night.allowed)} of the file's {len(night.used)} players. "
                 f"Lineups: {night.file_rows:,} in the file, {len(night.passing):,} pass the "
                 f"conditions, {len(pile) + len(left_out):,} in the pile.", "check",
         f"{len(pile):,} lineups to pick from")
-    top = night.most_removed()
-    no_chop = (night.R.get("skip_night50") and top is not None
-               and night.OWN[top] >= night.R["high_own"])
+    plain = night.plain()                    # the chop decision is read with every switch off
+    top = plain.most_removed()
+    no_chop = night.chop_off()
     if top is not None:
-        who = f"{night.NAME[top]} ({night.OWN[top]:.0f}% owned)"
+        who = f"{plain.NAME[top]} ({plain.OWN[top]:.0f}% owned)"
         say("info", (f"No chop tonight: the chop's most-removed player is {who}, 50% or more. "
                      f"The lineups are the file's own." if no_chop else
                      f"Chop 4, replacement within {night.R['chop_within']} points. "
@@ -252,7 +324,12 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     files = {k: {"name": names.get(k), "sha1": A._fingerprint(t)}
              for k, t in (("proj", proj_text), ("field", fields[0]), ("dk", dk_text),
                           ("linestar", linestar_text)) if (t or "").strip()}
-    settings = {"build": "stack", "rules": dict(night.R), "seed": seed,
+    settings = {"build": "stack", "rules": dict(night.R0), "seed": seed,
+                "fileCore": core_file, "boosted": nm_of(night.boosted),
+                "lastMan": night.NAME[night.last_man] if night.last_man is not None else None,
+                "regularsOut": box_info.get("teams") or {},
+                "boxDays": box_info.get("days"), "boxLast": box_info.get("last"),
+                "notApplied": [list(x) for x in night.not_applied],
                 "core": [night.P[k]["name"] for k in night.core_keys if k],
                 "list": len(night.allowed), "passing": len(night.passing),
                 "pile": len(pile), "leftOut": len(left_out), "steps": night.steps,
@@ -438,7 +515,7 @@ def swap(proj_text, dk_text, options=None, log_dir=None):
     if nrep.get("error"):
         return {"error": f"Projections file: {nrep['error']}", "notes": notes}
     NB.save_pull(proj_text, "lateswap")
-    night = SL.Night(lock_proj, lock_lineups)
+    night = SL.Night(lock_proj, lock_lineups, rules=STACK_RULES)
     tmp = tempfile.mkdtemp(prefix="nba_stack_swap_")
     pj, ruled = SL.newer_table(night, _write(tmp, "newer.csv", proj_text))
 

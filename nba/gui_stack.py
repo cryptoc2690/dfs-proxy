@@ -176,8 +176,9 @@ $('#go').addEventListener('click', async () => {
       const games = c.find(x => / games$/.test(x)) || '', pile = c.find(x => /to pick from$/.test(x)) || '';
       const chop = c.find(x => /^(no chop|chop 4): /.test(x)) || '';
       const total = d.exposures && d.exposures[0] ? d.exposures[0].n : d.lineups.length;
+      const last = c.find(x => /^last man: /.test(x)) || '';
       $('#line').innerHTML = (d.dkCsv ? '<b>' + total + ' entries built.</b> ' : '<b>No upload file.</b> ')
-        + esc([games, core, pile, chop].filter(Boolean).join(' · '))
+        + esc([games, core, last, pile, chop].filter(Boolean).join(' · '))
         + (d.notes || []).filter(n => /^Not filled/.test(n.text)).map(n => '<br>' + esc(n.text)).join('');
       views = d.exposures || []; before = null; tab = 0; expLabel = 'as built';
       $('#moveswrap').style.display = 'none';
