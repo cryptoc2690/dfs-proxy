@@ -27,7 +27,8 @@ import os
 import stack_lib as SL
 
 ESPN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "espn")
-# box-score spellings the projections file writes another way
+# box-score spellings the projections file writes another way (the known ones;
+# any other is found by _other_spellings)
 ALIAS = {"alex sarr": "alexandre sarr", "gg jackson": "gregory jackson",
          "nic claxton": "nicolas claxton"}
 
@@ -42,6 +43,34 @@ def _bare(k):
     projections file do not always agree on it)"""
     parts = k.split()
     return " ".join(parts[:-1]) if len(parts) > 2 and parts[-1] in ("jr", "sr", "ii", "iii", "iv") else k
+
+
+def _other_spellings(listed, games):
+    """{box-score key: projections key} for a player the box score writes another
+    way (ESPN: Cam Thomas for Cameron Thomas, Elijah Harkless for EJ Harkless).
+    The fifth handover's rule (stack_lib.Night.rec): a projections player with no
+    box-score row takes the ONE box-score name no projections player has, with his
+    last name and a first name that starts the same way (else the same first
+    letter). Two names for one player, or one name for two players: no match."""
+    seen = set()
+    for _d, g in games:
+        for r in g.get("rows") or []:
+            seen.add(_key(r.get("name") or r.get("key") or ""))
+    bare_seen = {_bare(k) for k in seen}
+    bare_listed = {_bare(k) for k in listed}
+    free = [k for k in seen if k and k not in listed and _bare(k) not in bare_listed]
+    out = {}
+    for k in listed:
+        if k in seen or _bare(k) in bare_seen:
+            continue
+        f, l = SL.first_last(k)
+        same = [e for e in free if l and SL.first_last(e)[1] == l]
+        hit = ([e for e in same if SL.first_last(e)[0].startswith(f)
+                or f.startswith(SL.first_last(e)[0])]
+               or [e for e in same if SL.first_last(e)[0][:1] == f[:1]])
+        if len(hit) == 1:
+            out.setdefault(hit[0], []).append(k)
+    return {e: ks[0] for e, ks in out.items() if len(ks) == 1}
 
 
 def games_before(today, folder=None):
@@ -81,6 +110,8 @@ def inputs(players, today, folder=None):
     listed = {}                                   # key -> (team, projection)
     for name, team, proj in players:
         listed[_key(name)] = ((team or "").strip().upper(), float(proj or 0.0))
+    other = _other_spellings(listed, games)       # box-score key -> projections key
+    bkey = lambda name: other.get(_key(name), _key(name))
     by_team = collections.defaultdict(list)       # team -> [its rows, game by game]
     mine = collections.defaultdict(list)          # key -> [(minutes, dk)] he played
     for _d, g in games:
@@ -88,7 +119,7 @@ def inputs(players, today, folder=None):
         for r in g.get("rows") or []:
             rows[(r.get("team") or "").upper()].append(r)
             if not r.get("dnp") and (r.get("mins") or 0) > 0:
-                k = _key(r.get("name") or r.get("key") or "")
+                k = bkey(r.get("name") or r.get("key") or "")
                 game = (float(r["mins"]), float(r.get("dk") or 0.0))
                 mine[k].append(game)
                 if _bare(k) != k:
@@ -102,13 +133,13 @@ def inputs(players, today, folder=None):
         if len(season) < 4:
             continue
         last10 = season[-10:]
-        in_last = {_key(r.get("name") or r.get("key") or "") for r in last10[-1]}
+        in_last = {bkey(r.get("name") or r.get("key") or "") for r in last10[-1]}
         played = collections.defaultdict(list)
         names = {}
         for rs in last10:
             for r in rs:
                 if not r.get("dnp") and (r.get("mins") or 0) > 0:
-                    k = _key(r.get("name") or r.get("key") or "")
+                    k = bkey(r.get("name") or r.get("key") or "")
                     played[k].append(float(r["mins"]))
                     names[k] = r.get("name") or k
         outs = []

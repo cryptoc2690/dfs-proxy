@@ -47,7 +47,7 @@ def contests_of(ents):
     return fill, [r for r in rows if not r[3]], by
 def player_tips(night, tip, team_tip):
     """a player's tip (minute of the day): his own line in the DraftKings file, else his team's"""
-    return {i: (tip.get(k) if tip.get(k) is not None else team_tip.get(night.TEAM[i])) for i, k in enumerate(night.keys)}
+    dk = lambda k: SL.dk_key(night, k, tip); return {i: (tip.get(dk(k)) if tip.get(dk(k)) is not None else team_tip.get(night.TEAM[i])) for i, k in enumerate(night.keys)}
 def read_regulars(path):
     """regulars_out.csv (team, regulars_out) or a .json {team: count} -> {team: count}"""
     if not path: return {}
@@ -79,14 +79,17 @@ def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record
         for (nm, cid), L in sets.items():
             for i, lu in enumerate(L, 1): st = N.seat(lu, pt) or list(lu); w.writerow([nm, cid, i] + N.names(st) + [N.salary(lu), pos_no[frozenset(lu)], how if kind_of(nm) == 'mini' else 'no spread'])
     notes = [f'not filled (not the mini-MAX or a 20-entry contest): {nm} ({n} entries)' for nm, cid, n, kd in skip]
+    matched = [dict(lineup_file_writes=n, projections_file_writes=N.P[N.name_rule[SL.key(n)]]['name'], how=N.name_how.get(SL.key(n)), lineups_kept=c) for n, c in sorted(N.rule_rows.items())]
+    for m in matched: notes.append(f"name matched: the lineup file writes {m['lineup_file_writes']}, the projections file {m['projections_file_writes']} (by {m['how']}); {m['lineups_kept']} lineups kept")
+    for n, c in sorted(N.not_found.items()): notes.append(f"NAME NOT FOUND: {n} is in {c} lineups of the file and no projections player matches ({N.name_why.get(SL.key(n)) or 'the name match is off'}): those lineups are dropped")
     with open(os.path.join(out, 'upload.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['Entry ID', 'Contest Name', 'Contest ID', 'Entry Fee'] + SL.SEATS)
         for (nm, cid), L in sets.items():
             es = by[(nm, cid)]
             for e, lu in zip(es, L):
-                dp = {i: (dkpos.get(N.keys[i]) or N.PM[i]) for i in lu}; st = N.seat(lu, pt, pm={**{i: N.PM[i] for i in range(len(N.keys))}, **dp}) or N.seat(lu, pt); miss = [N.NAME[i] for i in lu if N.keys[i] not in ids]
+                dp = {i: (dkpos.get(SL.dk_key(N, N.keys[i], dkpos)) or N.PM[i]) for i in lu}; st = N.seat(lu, pt, pm={**{i: N.PM[i] for i in range(len(N.keys))}, **dp}) or N.seat(lu, pt); miss = [N.NAME[i] for i in lu if SL.dk_key(N, N.keys[i], ids) is None]
                 if miss: notes.append(f'no DraftKings ID for {", ".join(miss)}: entry {e[0]} not written'); continue
-                w.writerow(list(e) + [ids[N.keys[i]] for i in st])
+                w.writerow(list(e) + [ids[SL.dk_key(N, N.keys[i], ids)] for i in st])
             if len(L) < len(es): notes.append(f'{nm}: {len(es) - len(L)} entries NOT filled (the pile has {len(pile)} lineups)')
     with open(os.path.join(out, 'list.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['place', 'player', 'file_lineups', 'projected_owned', 'price', 'on_the_list', 'core', 'under_5', 'beyond_40', '9000_player'])
@@ -101,7 +104,8 @@ def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record
         w = csv.writer(f); w.writerow(['pile_lineup', 'players', 'salary'])
         for i, lu in enumerate(pile, 1): w.writerow([i, ' | '.join(N.names(lu)), N.salary(lu)])
     C = dict(files=dict(projections=os.path.basename(proj), lineups=os.path.basename(lineups), draftkings=[os.path.basename(p) for p in dk]), seed=seed, rules=N.R, players_in_projections=len(N.P), players_with_price_and_seat=len(N.keys), file_players=len(N.used), on_the_list=len(N.allowed),
-             core=[N.P[k]['name'] for k in N.core_keys], core_together_in=N.core_together, lineup_rows_skipped_for_a_name=N.skipped, steps=N.steps,
+             core=[N.P[k]['name'] for k in N.core_keys], core_together_in=N.core_together, lineup_rows_skipped_for_a_name=N.skipped, names_matched=matched, names_not_found=dict(N.not_found),
+             other_spellings_in_the_lineup_file={N.P[k]['name']: v for k, v in sorted(N.spelled.items())}, games=N.games, small_slate_settings_applied=(N.R0.get('small') if N.small else None), steps=N.steps,
              switches={k: bool(N.R0[k]) for k in SL.SWITCHES}, file_core=[N.P[k]['name'] for k in N.file_core], core_players_boosted=[N.P[k]['name'] for k in N.boosted], last_man=(N.NAME[N.last_man] if N.last_man is not None else None), teams_with_regulars_out={t: n for t, n in sorted(N.regulars_out.items()) if n},
              chop_decision=dict(read_on='the second handover build (every switch off)', most_removed_there=(N.plain().NAME[N.plain().most_removed()] if N.plain().most_removed() is not None else None),
                                 his_projected_owned=(N.plain().OWN[N.plain().most_removed()] if N.plain().most_removed() is not None else None), chop_tonight=not N.chop_off()),

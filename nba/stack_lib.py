@@ -1,17 +1,28 @@
-"""The stack, from a night's files, third handover (NBA Beyond The File Report 12-03).  It is the second handover's file with six switches added
-(RULES, 'sw_...').  Each switch is turned off by itself (True / False); with all six off it makes the second handover's lineups, pick for pick
-(checked on all 41 nights by Prototype/btf/b8_same.py).  Four are ON as handed over (1, 2, 3 and 6); two are OFF (4 and 5).
+"""The stack, from a night's files, fifth handover folder (NBA Check Our Work Report 12-04): the fourth handover's file with ONE change to the code
+and one setting written the way the tool already runs it.
+
+  CHANGE (switch 7, sw_names, ON).  The lineup file was read by its seat cells, which are DraftKings' spelling.  A player the projections file spells another
+  way (Cam Thomas / Cameron Thomas on Dec 3: 395 lineups) was not found and every lineup holding him was dropped.  Now the name is matched (match_names): by
+  the file's own 'Lineups' column, which writes the same eight players in Stokastic's spelling, and failing that by the last name, the start of the first name
+  and the price.  The DraftKings id, tip and seats, and the box-score record, are found the same way (dk_key, Night.rec).  With sw_names False the file makes
+  the fourth handover's lineups.
+  SETTING.  star_proj = 1.25 (the fourth handover's file said 1.5; the tool has run 1.25 since Dec 3).
+  NEW, EMPTY.  small = {}: settings for a small slate only (small_games or fewer games).  Handed over empty: no version won on the 13 small nights.
+
+It is the second handover's file with seven switches (RULES, 'sw_...').  Each is turned off by itself (True / False).  Six are ON (1, 2, 3, 4, 6, 7); one is OFF (5).
 
   1. sw_floor        ON.   the list drops a file player projected under 0.75% (was 0.5%) who is placed beyond 70 on the most-used list.
   2. sw_last_man     ON.   on a team with 3 or more regulars out, the player priced $5,500 or less and projected 60% owned or more is in every lineup.
                      Needs one input the files do not hold: how many regulars each team has out tonight (Night(..., regulars_out={team: count})).
   3. sw_threes       ON.   on a chop night the pile keeps only lineups with threes_max (5) or fewer sets of three players that no file lineup puts
                      together (threes_max = 0 is the strict cut: every three already together in some lineup of the file).
-  4. sw_none_beyond  OFF.  no player beyond the 40 most-used (the second handover allows one).
+  4. sw_none_beyond  ON.   no player beyond the 40 most-used in the file's lineup (the second handover allows one).  It is read BEFORE the chop: the chop can
+                     still bring in a player beyond the 40 (recheck_beyond = True would test it again after the chop; off, see the report).
   5. sw_top_half     OFF.  the pile keeps its top half by summed projection.
-  6. sw_star_core    ON.   when one of the file's two core players is projected 1.5 times his season average or more (a role player stepping up), every
+  6. sw_star_core    ON.   when one of the file's two core players is projected 1.25 times his season average or more (a role player stepping up), every
                      lineup must hold the OTHER core player; the stepped-up one no longer counts as the core by himself.  Needs each file player's
                      games and season average from the box scores (Night(..., record={player: (games, average, points a minute)})).
+  7. sw_names        ON.   the name match, above.
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -59,16 +70,21 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              last_own=60.0,      #    he is projected this % owned or more (50 gives the same counts on the 41 nights; 40 is worse)
              sw_threes=True,     # 3. ON.  the threes cut on a chop night
              threes_max=5,       #    a lineup may hold this many threes the file never puts together (5 = the mild cut, handed over; 0 = every three already together, the strict cut; 10 does nothing)
-             sw_none_beyond=False,  # 4. OFF.  max_beyond becomes 0
+             sw_none_beyond=True,   # 4. ON (as the tool runs it).  max_beyond becomes 0
              sw_top_half=False,  # 5. OFF.  the pile's top half by summed projection
              top_half_keep=0.5,
              min_pile=150,       # switches 3, 4 and 5: one that would leave the pile with fewer lineups than this is not applied that night
              sw_star_core=True,  # 6. ON.  the star-alone core: when one of the two core players reads "boosted", the core is the other one alone (needs the player record; without it nothing happens)
              star_line='proj',   #    'proj' = boosted is a projection of star_proj times his season average or more; 'rate' = under star_rate points a minute this season
-             star_proj=1.5,      #    handed over at 1.5 (15 of the 41 nights); 1.25 gains more (25 nights), 2.0 is a trade (5 nights)
+             star_proj=1.25,     #    1.25 is how the tool runs it since Dec 3 (the fourth handover's file had 1.5; 1.5 is behind at every line on the 42 nights)
              star_rate=0.9,      #    the other line, its neighbour in the report (9 nights at 0.9, 24 at 1.0)
-             star_games=3)       #    a player with fewer games this season than this has no record and never reads boosted
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core')
+             star_games=3,       #    a player with fewer games this season than this has no record and never reads boosted
+             # ---- the fifth handover (Dec 4, Check Our Work)
+             sw_names=True,      # 7. ON.  the name match: a lineup-file name the projections file spells another way is matched (match_names); the DraftKings id, tip and seats are found the same way
+             # ---- small slates.  Handed over EMPTY: a small slate runs like every other night (no version won on the 13 small nights).
+             small_games=4,      #    a small slate = this many games or fewer (read from the projections file: its teams with a priced player, halved)
+             small={})           #    settings that replace the ones above on a small slate only, for example dict(depth=30).  Empty = no difference
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
 FIRST = dict(SECOND, chop_within=None, skip_night50=False)     # the first handover (NBA Stack Handover Report 12-02)
@@ -90,13 +106,80 @@ def read_proj(path):
         pos = sum(PB.get(x.strip(), 0) for x in (r.get('Position') or '').replace(',', '/').split('/'))
         P[key(nm)] = dict(name=nm, team=(r.get('Team') or '').strip(), opp=(r.get('Opponent') or '').strip(), sal=num(r.get('Salary')), pos=pos, proj=num(r.get('Projection') if 'Projection' in r else r.get('Projected FP')), own=num(r.get('Ownership %')))
     return P
-def read_lineups(path):
-    """Stokastic's lineup file -> every row as 8 names (cells PG SG SF PF C G F UTIL, a trailing '(id)' dropped); a row with an empty cell or a player twice is skipped"""
+def read_rows(path):
+    """Stokastic's lineup file -> every row as (8 names as the seat cells write them, the Salary the row gives (0 if none), the same 8 players as the
+    row's own 'Lineups' column writes them, or None if the file has no such column).  The seat cells (PG SG SF PF C G F UTIL) are DraftKings' spelling with a
+    trailing '(id)', dropped here; the 'Lineups' column is Stokastic's own spelling, the projections file's, in the same order.  A row with an empty cell
+    or a player twice is skipped."""
     L = []
     for r in csv.DictReader(rd(path)):
         names = [re.sub(r'\s*\(\d+\)\s*$', '', (r.get(s) or '')).strip() for s in SEATS]
-        if all(names) and len(set(names)) == 8: L.append(names)
+        if not (all(names) and len(set(names)) == 8): continue
+        own = [x.strip() for x in (r.get('Lineups') or '').split(',')]; L.append((names, int(round(num(r.get('Salary')))), own if (len(own) == 8 and all(own)) else None))
     return L
+def read_lineups(path): return [row[0] for row in read_rows(path)]
+SUFFIX = ('jr', 'sr', 'ii', 'iii', 'iv')
+def first_last(k):
+    """a name's key -> (first name, last name), a trailing jr / sr / ii / iii / iv dropped"""
+    w = k.split()
+    while len(w) > 2 and w[-1] in SUFFIX: w.pop()
+    return (w[0], w[-1]) if len(w) >= 2 else (k, '')
+def known(k, P):
+    """a name's key -> the key P holds the player under: as written, then the three known other spellings (ALIAS, either way round); None if neither"""
+    if k in P: return k
+    a = ALIAS.get(k, k)
+    if a in P: return a
+    for x, y in ALIAS.items():
+        if y == k and x in P: return x
+    return None
+def match_names(P, rows):
+    """The name match (switch sw_names).  -> ({lineup-file key: projections key}, {lineup-file key it could not match: why}, {lineup-file key: how it was matched}).
+    A seat-cell name that the projections file does not hold as written, and that the three known spellings do not cover, is matched:
+      A. BY THE SEAT (exact, nothing guessed).  The lineup file writes every lineup twice: the seat cells in DraftKings' spelling and the 'Lineups' column in
+         Stokastic's own spelling, same order.  The name in the same place of the 'Lineups' column is the player, when the projections file holds that name
+         and it is the same player in every row that holds the cell name.
+      B. BY THE NAME AND THE PRICE (only when A finds nothing: a file with no 'Lineups' column).  The ONE projections player
+         1. with the same last name (a trailing jr, sr, ii, iii, iv dropped) whose first name starts the same way: one first name begins the other
+            (cam / cameron, nic / nicolas, alex / alexandre); if there is none, the same last name and first letter (gg / gregory); if there is none and the
+            row salaries can be tested, the same last name whatever the first name (a nickname);
+         2. that the lineup file does not already name (as written or by a known spelling);
+         3. who has a price and a seat, and whose price makes the row's own Salary come out right in EVERY row that holds the name and gives a Salary
+            (rows where another name is also not found are left out of this test).
+    No such player, or two of them, or two file names landing on one player: no match; those rows are dropped as before and counts.json names them."""
+    written = collections.Counter(key(n) for row in rows for n in row[0]); taken = {known(k, P) for k in written} - {None}; miss = [k for k in written if known(k, P) is None]; out = {}; why = {}; how = {}
+    for k in sorted(miss):
+        seat = collections.Counter()
+        for names, sal, own in rows:
+            if own is None: continue
+            for n, o in zip(names, own):
+                if key(n) == k: seat[known(key(o), P)] += 1
+        if len(seat) == 1 and None not in seat and next(iter(seat)) not in taken: out[k] = next(iter(seat)); how[k] = "the seat (the file's own 'Lineups' column)"; continue
+        f, l = first_last(k); cands = [c for c, p in P.items() if c not in taken and p['sal'] > 0 and p['pos'] and first_last(c)[1] == l and l]
+        tested = any(sal > 0 and [key(n) for n in names].count(k) == 1 and all(known(key(n), P) for n in names if key(n) != k) for names, sal, own in rows)
+        a = [c for c in cands if first_last(c)[0].startswith(f) or f.startswith(first_last(c)[0])] or [c for c in cands if first_last(c)[0][:1] == f[:1]] or (cands if tested else [])
+        if not a: why[k] = 'no projections player with that last name and a first name that starts the same way'; continue
+        ok = []
+        for c in a:
+            good = True
+            for names, sal, own in rows:
+                ks = [key(n) for n in names]
+                if sal <= 0 or ks.count(k) != 1: continue
+                oth = [known(x, P) for x in ks if x != k]
+                if not all(oth): continue
+                if int(round(sum(P[x]['sal'] for x in oth) + P[c]['sal'])) != sal: good = False; break
+            if good: ok.append(c)
+        if len(ok) == 1: out[k] = ok[0]; how[k] = 'the name and the price'
+        else: why[k] = ('more than one player fits: ' + ', '.join(P[c]['name'] for c in ok)) if ok else ('the price does not fit the row salaries: ' + ', '.join(P[c]['name'] for c in a))
+    dup = [c for c, n in collections.Counter(out.values()).items() if n > 1]
+    for k in [k for k, c in out.items() if c in dup]: why[k] = 'two file names land on ' + P[out[k]]['name']; del out[k]; how.pop(k, None)
+    return out, why, how
+def dk_key(night, k, table):
+    """the key a DraftKings table (ids, tips, seats) holds a projections player under: his projections name; with sw_names on, else the lineup file's own
+    spelling of him (the lineup file writes DraftKings' names), else a known other spelling.  None if the table does not hold him."""
+    if k in table or not night.R0.get('sw_names'): return k if k in table else None
+    for s in night.spelled.get(k, ()):
+        if s in table: return s
+    return known(k, table)
 def read_template(path):
     """the DraftKings entries file -> entries [(entry id, contest name, contest id, fee)], ids {key: 'Name (ID)'}, tip {key: minute of the day, Eastern},
     team_tip {team: minute}, dkpos {key: seat bits DraftKings lists}"""
@@ -137,19 +220,27 @@ class Night:
     def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None):
         """regulars_out = {team as the projections file writes it: how many of its regulars are out tonight} (only the last-man switch reads it)
         record = {player name: (games played this season before tonight, his average DraftKings points in them, his points a minute in them)} (only the star-alone switch reads it)"""
-        R0 = dict(RULES if rules is None else rules); self.R0 = R0; R = dict(R0); self.paths = (proj_path, lineup_path); self.pool_names = pool_names; self.regulars_out = dict(regulars_out or {}); self.record = {key(n): tuple(v) for n, v in (record or {}).items()}
+        R0 = dict(RULES if rules is None else rules); P = read_proj(proj_path); self.games = len({p['team'] for p in P.values() if p['sal'] > 0 and p['team']}) // 2
+        self.small = bool(R0.get('small')) and self.games <= R0.get('small_games', 4)       # a small slate with its own settings
+        if self.small: R0 = dict(R0, **R0['small'])
+        self.R0 = R0; R = dict(R0); self.paths = (proj_path, lineup_path); self.pool_names = pool_names; self.regulars_out = dict(regulars_out or {}); self.record = {key(n): tuple(v) for n, v in (record or {}).items()}
         if R['sw_floor']: R['own_floor'] = R['floor_on']                 # switch 1
         if R['sw_none_beyond']: R['max_beyond'] = 0                      # switch 4
-        self.R = R; P = read_proj(proj_path); self.P = P; raw = read_lineups(lineup_path)
-        def pk(k):                                     # a lineup-file name to the projections file's player: as written, then the three known other spellings
-            if k in P: return k
-            a = ALIAS.get(k, k)
-            if a in P: return a
-            for x, y in ALIAS.items():
-                if y == k and x in P: return x
-            return None
+        self.R = R; self.P = P; rows = read_rows(lineup_path); raw = [row[0] for row in rows]
+        self.name_rule, self.name_why, self.name_how = match_names(P, rows) if R0.get('sw_names') else ({}, {}, {})          # switch 7: {lineup-file key: projections key} found by the name match
+        def pk(k):                                     # a lineup-file name to the projections file's player: as written, then the three known other spellings, then the name rule
+            return known(k, P) or self.name_rule.get(k)
         ck, self.core_together = core_pair([[key(n) for n in lu] for lu in raw]); self.core_keys = [pk(k) for k in ck]
-        L = [[pk(key(n)) for n in lu] for lu in raw]; self.skipped = sum(1 for lu in L if not all(lu)); L = [lu for lu in L if all(lu)]; self.file_rows = len(raw)
+        L = [[pk(key(n)) for n in lu] for lu in raw]; self.skipped = sum(1 for lu in L if not all(lu)); self.file_rows = len(raw)
+        self.spelled = {}; self.not_found = collections.Counter(); self.rule_rows = collections.Counter()     # how the lineup file spells each projections player when it is not his projections name; names not found (rows lost); rows the name rule kept
+        for lu, ks in zip(raw, L):
+            for n, k in zip(lu, ks):
+                kn = key(n)
+                if k is None: self.not_found[n] += 1
+                elif kn != k:
+                    if kn not in self.spelled.setdefault(k, []): self.spelled[k].append(kn)
+                    if kn in self.name_rule: self.rule_rows[n] += 1
+        L = [lu for lu in L if all(lu)]
         fc = collections.Counter(k for lu in L for k in lu); used = sorted(fc, key=lambda k: (-fc[k], P[k]['name'])); self.place = {k: i + 1 for i, k in enumerate(used)}; self.count = dict(fc); self.used = used
         keys = sorted(k for k, p in P.items() if p['sal'] > 0 and p['pos']); self.keys = keys; ix = {k: i for i, k in enumerate(keys)}; self.ix = ix; N = len(keys)
         self.SAL = [int(round(P[k]['sal'])) for k in keys]; self.PM = [P[k]['pos'] for k in keys]; self.OWN = [P[k]['own'] for k in keys]; self.PJ = [P[k]['proj'] or 0.0 for k in keys]; self.NAME = [P[k]['name'] for k in keys]; self.TEAM = [P[k]['team'] for k in keys]
@@ -161,7 +252,7 @@ class Night:
         self.file_core = list(self.core_keys); self.boosted = []        # switch 6: the core as the file gives it, and which of the two read boosted
         if R['sw_star_core'] and self.record:
             def bo(k):
-                r = self.record.get(k); i = ix.get(k)
+                r = self.rec(k); i = ix.get(k)
                 if not r or i is None or r[0] < R['star_games']: return False
                 return bool(r[1] and self.PJ[i] >= R['star_proj'] * r[1]) if R['star_line'] == 'proj' else bool(r[2] is not None and r[2] < R['star_rate'])
             self.boosted = [k for k in self.core_keys if bo(k)]; strong = [k for k in self.core_keys if not bo(k)]
@@ -184,6 +275,18 @@ class Night:
         if R0['sw_none_beyond']:
             n = len(self._parts_pile())
             if n < R['min_pile']: self.not_applied.append(('none_beyond', n)); R['max_beyond'] = R0['max_beyond']; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
+    def rec(self, k):
+        """a projections player's box-score record.  The box score may spell him another way (ESPN writes Cam Thomas for Cameron Thomas, Elijah Harkless for
+        EJ Harkless): with sw_names on, his projections name, then the lineup file's spelling of him, then a known spelling, then the ONE record name no
+        projections player has, with his last name and a first name that starts the same way (or the same first letter)."""
+        r = self.record
+        if k in r or not self.R0.get('sw_names'): return r.get(k)
+        q = dk_key(self, k, r)
+        if q is None:
+            f, l = first_last(k); c = [x for x in r if x not in self.P and l and first_last(x)[1] == l]
+            a = [x for x in c if first_last(x)[0].startswith(f) or f.startswith(first_last(x)[0])] or [x for x in c if first_last(x)[0][:1] == f[:1]]
+            q = a[0] if len(a) == 1 else None
+        return r.get(q) if q else None
     def mask(self, lu):
         m = 0
         for i in lu: m |= 1 << i
@@ -296,8 +399,8 @@ class Night:
         return self._t3
     def plain(self):
         """the same night built the second handover's way (every switch off): the chop decision is read there"""
-        if not any(self.R0[k] for k in SWITCHES): return self
-        if not hasattr(self, '_plain'): self._plain = Night(self.paths[0], self.paths[1], rules=dict(self.R0, **{k: False for k in SWITCHES}), pool_names=self.pool_names)   # no switch reads regulars_out or record there
+        if not any(self.R0[k] for k in SWITCHES if k != 'sw_names'): return self        # the name rule is how the file is read, not part of the method: the plain build reads the file the same way
+        if not hasattr(self, '_plain'): self._plain = Night(self.paths[0], self.paths[1], rules=dict(self.R0, **{k: False for k in SWITCHES if k != 'sw_names'}), pool_names=self.pool_names)   # no switch reads regulars_out or record there
         return self._plain
     def chop_off(self):
         """The chop decision.  True = no chop tonight: the pile is the passing lineups as the file has them.  It is read on the second handover's build

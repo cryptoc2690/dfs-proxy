@@ -51,7 +51,8 @@ def _write(folder, name, text):
 
 
 # ------------------------------------------------------------------ before lock
-# The third handover (NBA Beyond The File Report 12-03) as the tool runs it: the
+# The fifth handover (NBA Check Our Work Report 12-04: the third handover plus the
+# name match, switch 7) as the tool runs it: the
 # handover's own switches, with "no player beyond the 40 most-used" turned ON
 # (the user's choice, Dec 3), and the one-core line at 1.25 times the season
 # average instead of 1.5 (the user's choice, Dec 3, NBA Back Half Report 12-03;
@@ -281,9 +282,13 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
                      f"Chop 4, replacement within {night.R['chop_within']} points. "
                      f"Most-removed player: {who}."),
             "check", ("no chop: " if no_chop else "chop 4: ") + who)
-    if night.skipped:
-        say("warn", f"{night.skipped} lineup rows of the file name a player who is not in "
-                    f"the projections file and were skipped.")
+    for n, c in sorted(night.rule_rows.items()):
+        say("info", f"Name matched: the lineup file writes {n}, the projections file "
+                    f"{night.P[night.name_rule[SL.key(n)]]['name']}. {c} lineups kept.")
+    for n, c in sorted(night.not_found.items(), key=lambda x: -x[1]):
+        say("warn", f"NAME NOT FOUND: {n} is in {c} of the file's lineups and no player in "
+                    f"the projections file matches. Those lineups are dropped.",
+            "warn", f"NAME NOT FOUND: {n} ({c} lineups dropped)")
     if left_out:
         who = ", ".join(f"{nm} ({n})" for nm, n in no_id.most_common(6))
         say("warn" if len(left_out) > 0.05 * (len(pile) + len(left_out)) else "info",
