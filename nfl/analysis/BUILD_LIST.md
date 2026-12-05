@@ -38,7 +38,12 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
 
 ## Open questions being worked (no build until answered)
 
-- **Breakers.** The first breaker is in 87% of the top 50, rarely the QB, 27 of 28 in the pool, and held in 8% or less of the real 150 on 8 of 12 slates. Prompt: `NFL_Breakers_Ground_Truth_Prompt_12-04.md` (short list, depth, blocks).
+- **Breakers: report in (Breakers Ground Truth, 12-05). Nothing to build from it.** What it settled:
+  - True: a slate has 2-3 breakers and the top 50 hold them together (first two together in 71% of top-50 lineups; the real 150 held that pair in 0-14 lineups). A lineup with both is 3.5-5 times one. He is never under 2% owned, never under 25 points. The pool holds him (25 of 26). A lineup with the breaker and the day's sinker (the popular expensive player who fails) is worth 0.47 times the field; without the sinker 12.5 times. WR/TE breakers were held with their own QB; RB breakers as one-offs.
+  - Not true: a short list that holds him (best held out: 30 names, 9 of 12 slates; 10 names, 4 of 12); anyone inside the list being likelier; going deep on a list (0 of 156 held-out sets clear); the open seat; role, matchup, Vegas, LineStar, coming off a big game.
+  - Lean only (shadow S61): blocks of 15 lineups anchored on each of ten players, the rest as drawn.
+  - For a builder, later (the report's own list): count pairs, not players; WR/TE candidate with his own QB, RB as a one-off; never filter the other seats to a list; keep the most popular expensive player out of part of each candidate's lineups; a way in for an untyped lead back in the file's 40.
+  - Data chat is missing: weather, inactives (defence), DK player lists for 9-13 to 10-4, 20-max standings 9-13 to 10-4, and every slate from 12-06 on.
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
