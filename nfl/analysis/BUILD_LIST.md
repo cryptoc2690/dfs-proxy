@@ -59,7 +59,14 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
   - **The pick:** no pick beat a plain random 150. Highest projected first held no top 50 on any slate from any pile. The live pick's own sets held a top 50 in 3 of 144 against 7.4 expected from a random draw of the same pile (shadow S70).
   - Do not add: fewer punts than three; no RB from the QB's game; none of the most owned expensive players; a projection or ceiling cut inside the pile; any cut-off fitted to these slates (every fitted funnel fell below its start held out).
   - Needs 8-9 new main slates to be sure. Send standings and the build's files for every main slate from 12-06 on.
-- **Where the pile comes from, and the pick (in progress).** Prompt: `NFL_Where_The_Pile_Comes_From_Prompt_12-05.md`. What makes a starting pile good, other sources (mixes, re-weighted draws, simulated slates, the file re-ranked), random against score pick as a trade, and more data (last season from the owner; box scores pulled by the data chat). No report yet.
+- **Where the pile comes from, and the pick: report in (12-05). Nothing built.** In plain steps, for later:
+  - **Source:** one, the live draw taken as drawn, before its own keep rules (the ownership window and under-5% limits lower the middle slate: 2.23x against 1.27x after the list). Many seeds, so the list leaves 100,000+.
+  - **What carries a pile:** the cap spent (2.5x), a stack and bring-back asked for (3.4x; never a bring-back 1.44x, always 2.56x), the winners' players in the pool. Player weights do not matter (4-6% a step).
+  - **The list:** the eight steps, unchanged. Nothing to add.
+  - **The draw (owner's call):** random 150 in fixed shares by QB = top 50 8.7% of sets, a losing season 44%. The live pick = top 50 6.5%, no 1st or top 5 in 1,440 sets, 14 more cashes a slate, a losing season 17%. Two contests of one kind: two separate draws. A 20: its own draw, or the 20 highest projected if a floor is wanted; not the live pick's quotas scaled to 20.
+  - **The open seat:** 36% of real top-50 lineups were wholly inside the pool; one open seat reaches 79%. The builder's steadiness comes from it. Second source only if the aim is fewer slates with nothing (shadow S79).
+  - **2025 check (ten slates, stand-ins for pool and projected ownership):** the live draw's kind about level with the field (1.0-1.4x, middle week 0.65-0.88x); the list 1.37x on the field and no lift on made piles; the game cut 0.97x. Nothing from 2026 is confirmed there.
+  - **Data chat needs:** Stokastic 2025 projections files as downloaded before lock, weeks 6-10 first, then 1-5; then the 2025 lineups files; then contest files for weeks 11-18; and every 2026 slate from 12-06.
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
