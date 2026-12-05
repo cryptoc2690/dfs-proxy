@@ -44,7 +44,21 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
   - Lean only (shadow S61): blocks of 15 lineups anchored on each of ten players, the rest as drawn.
   - For a builder, later (the report's own list): count pairs, not players; WR/TE candidate with his own QB, RB as a one-off; never filter the other seats to a list; keep the most popular expensive player out of part of each candidate's lineups; a way in for an untyped lead back in the file's 40.
   - Data chat is missing: weather, inactives (defence), DK player lists for 9-13 to 10-4, 20-max standings 9-13 to 10-4, and every slate from 12-06 on.
-- **The winners' pile (in progress).** Prompt: `NFL_Winners_Pile_Prompt_12-05.md`. The aim is not to name the winner but to get the pile we pick from dense with top-50 lineups: a funnel of steps (pairs of could-be-breakers, the sinker hedge, WR/TE with their own QB, the game cut, a star), each judged by pile removed against winners removed, then a pick that spreads the 150 over pairs. No report yet.
+- **The winners' pile: report in (12-05). Nothing built.** The funnel as measured, a fixed list, nothing fitted:
+  1. QB in one of the first five games (by the five best projections);
+  2. a player at $7,500+;
+  3. no QB with one catcher and no bring-back;
+  4. no QB with his own RB;
+  5. two or more could-be-breakers (pool x the file's 40 most used);
+  6. at most three seats under 5% (do not tighten);
+  7. at most one of the three most owned RB/WR/TE at $7,500+;
+  8. a could-be WR or TE in the QB's game.
+  Then draw the 150 **at random** from what is left.
+  - Numbers (backtest, a plain 150, season top 50 / top 5): live draw's kept pile 59% / 11% -> 78% / 19% after the list; builder's pile 45% / 5% -> 67% / 10%. The field 35% / 4%. Real entries: no top 50 in twelve slates.
+  - The live pile's gain rests on 11-1 and 10-4 (middle slate 1.2x the field); the builder's pile's gain is broad (middle slate 1.6x -> 2.6x).
+  - **The pick:** no pick beat a plain random 150. Highest projected first held no top 50 on any slate from any pile. The live pick's own sets held a top 50 in 3 of 144 against 7.4 expected from a random draw of the same pile (shadow S70).
+  - Do not add: fewer punts than three; no RB from the QB's game; none of the most owned expensive players; a projection or ceiling cut inside the pile; any cut-off fitted to these slates (every fitted funnel fell below its start held out).
+  - Needs 8-9 new main slates to be sure. Send standings and the build's files for every main slate from 12-06 on.
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
