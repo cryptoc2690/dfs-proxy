@@ -59,6 +59,7 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
   - **The pick:** no pick beat a plain random 150. Highest projected first held no top 50 on any slate from any pile. The live pick's own sets held a top 50 in 3 of 144 against 7.4 expected from a random draw of the same pile (shadow S70).
   - Do not add: fewer punts than three; no RB from the QB's game; none of the most owned expensive players; a projection or ceiling cut inside the pile; any cut-off fitted to these slates (every fitted funnel fell below its start held out).
   - Needs 8-9 new main slates to be sure. Send standings and the build's files for every main slate from 12-06 on.
+- **Where the pile comes from, and the pick (in progress).** Prompt: `NFL_Where_The_Pile_Comes_From_Prompt_12-05.md`. What makes a starting pile good, other sources (mixes, re-weighted draws, simulated slates, the file re-ranked), random against score pick as a trade, and more data (last season from the owner; box scores pulled by the data chat). No report yet.
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
