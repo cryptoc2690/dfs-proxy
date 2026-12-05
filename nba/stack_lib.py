@@ -1,4 +1,22 @@
-"""The stack, from a night's files, ninth handover folder (NBA Dead Players Report 12-05): the eighth handover's file with THREE new switches.
+"""The stack, from a night's files, tenth handover folder (NBA LineStar By Slate Size Report 12-05): the ninth handover's file with ONE new switch
+and one old switch turned on.  Nothing else changes: with switch 16 off and switch 9 off it makes the ninth handover's lineups pick for pick, and with
+no LineStar file (or with switches 8 and 9 off) it makes the ninth handover's build with the LineStar cuts off, lineup for lineup (checked on all 43
+nights by Prototype/ls10/h10_same.py).  It reads the same files; no new input.
+
+  NEW (switch 16, sw_ls_size, ON).  Each LineStar cut is made only on the slate sizes it is set for.  A slate's size is its number of games
+  (Night.games: the projections file's teams with a priced player, halved; the number switch 10 already reads).
+  The gap cut (switch 8) is made on a slate of ls_min_games (5) games or more, up to ls_max_games (None = no top).  On a smaller slate it is
+  not made.  The Consistency cut (switch 9) is made from ls_cons_min_games (0 = every slate) to ls_cons_max_games (None = no top): handed over
+  on every slate size.  A cut not made for the slate's size leaves the pile as it is and writes a row in Night.cuts saying so.
+  With switch 16 off both cuts are made on every slate size, as in the ninth handover.
+  CHANGED SETTING (switch 9, sw_ls_cons, now ON).  The Consistency cut, in the file since the sixth handover and off until now.
+  No LineStar file (or none of its names found): neither cut is made on any slate size and the build is the build with switches 8 and 9 off.
+  linestar_note(night) = one line for the notes, every night: how many games, and for each cut whether it was made tonight and why or why
+  not.  stack.py writes it into the notes (LINESTAR: ...) and the same facts into counts.json (linestar: size_switch, cuts_made_tonight).
+
+The ninth handover's own notes follow, unchanged.
+
+The ninth handover folder (NBA Dead Players Report 12-05): the eighth handover's file with THREE new switches.
 Nothing else changes: with switches 13, 14 and 15 off it makes the eighth handover's lineups pick for pick (checked on all 43 nights by
 Prototype/dead/dd_h9_same.py).  It reads the same files; no new input.  The one new thing read is a column the projections file already has (Mins).
 
@@ -92,7 +110,9 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
                      games and season average from the box scores (Night(..., record={player: (games, average, points a minute)})).
   7. sw_names        ON.   the name match, above.
   8. sw_ls_cut       ON.   LineStar: the pile keeps its two thirds with the most projected ownership in Stokastic's favour.  Needs the LineStar file.
-  9. sw_ls_cons      OFF.  LineStar: the pile keeps its three quarters with the lowest LineStar Consistency.  Needs the LineStar file.
+                     Made on 5 games or more only (switch 16).
+  9. sw_ls_cons      ON.   LineStar: the pile keeps its three quarters with the lowest LineStar Consistency.  Needs the LineStar file.  (Was OFF
+                     up to the ninth handover.)
  10. sw_chalk_core   ON.   the core moves off a core player Stokastic projects 65% owned or more: every lineup must hold the other core player.
  11. sw_chalk_small  OFF.  switch 10 on a slate of 4 games or fewer (off = the core is never moved there).
  12. sw_depth_step   ON.   on a night when switch 4 would leave fewer than 150 lineups: no player beyond the 45 most-used is tried before one player
@@ -100,6 +120,7 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
  13. sw_low_minutes  ON.   no lineup holds more than 2 players projected under 24 minutes (Stokastic's Mins), in the pile.
  14. sw_low_pick     OFF.  the same condition at the pick only (the mini-MAX's 150 spread among the pile lineups that pass).
  15. sw_bench_hold   ON.   at the pick: the mini-MAX's 150 hold lineups with two or more players not starting in no larger a share than the pile.
+ 16. sw_ls_size      ON.   each LineStar cut only on its slate sizes: the gap cut on 5 games or more, the Consistency cut on every slate size.
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -164,7 +185,7 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              # ---- the sixth handover (Dec 4, LineStar On The Stack): LineStar's projections file, an optional fourth input, read by two cuts of the pile
              sw_ls_cut=True,     # 8. ON.   the pile keeps the ls_cut_keep share of its lineups with the most projected ownership in Stokastic's favour (Stokastic's number less LineStar's, added over the eight)
              ls_cut_keep=2 / 3.0,
-             sw_ls_cons=False,   # 9. OFF.  then the pile keeps the ls_cons_keep share of its lineups with the lowest LineStar Consistency (added over the eight)
+             sw_ls_cons=True,    # 9. ON (off up to the ninth handover).  then the pile keeps the ls_cons_keep share of its lineups with the lowest LineStar Consistency (added over the eight)
              ls_cons_keep=0.75,
              # ---- the seventh handover (Dec 4, Core Off The Chalk): the core moves off a very popular core player.  Reads Stokastic's file only.
              sw_chalk_core=True,  # 10. ON.  when one of the file's two core players is projected chalk_own % owned or more by Stokastic, he no longer counts as the core:
@@ -185,8 +206,15 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              sw_low_pick=False,  # 14. OFF.  the same condition at the pick only: the mini-MAX's 150 are spread among the pile lineups that pass
              sw_bench_hold=True, # 15. ON.  the bench hold, at the pick: the mini-MAX's 150 hold lineups with more than bench_allowed players not starting in
                                  #     no larger a share than the pile does (the spread lifts that share; the hold puts it back)
-             bench_allowed=1)    #     a lineup with more than this many players not starting is the kind that is held (none allowed and two allowed are level)
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold')
+             bench_allowed=1,    #     a lineup with more than this many players not starting is the kind that is held (none allowed and two allowed are level)
+             # ---- the tenth handover (Dec 5, LineStar Cuts By Slate Size): each LineStar cut only on the slate sizes it is set for.  Reads the same files.
+             sw_ls_size=True,    # 16. ON.  the gap cut (switch 8) is made only on a slate of ls_min_games to ls_max_games games, the Consistency cut (switch 9)
+                                 #     only from ls_cons_min_games to ls_cons_max_games.  Off = both cuts on every slate size (the ninth handover)
+             ls_min_games=5,     #     the gap cut: a slate of this many games or more (the line: on the 43 nights off under 5 wins, on under 5 is a trade, 6 to 8 do next to nothing)
+             ls_max_games=None,  #     the gap cut: and this many games or fewer (None = no top)
+             ls_cons_min_games=0,   #  the Consistency cut: a slate of this many games or more (0 = every slate size, as handed over; 5 = only where the gap cut is made)
+             ls_cons_max_games=None)  # the Consistency cut: and this many games or fewer (None = no top; 4 = small slates only)
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size')
 LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
@@ -577,18 +605,30 @@ class Night:
                 return None
         return tuple(cur)
     def chop4(self, src, log=None): return self.chop(src, 2, log)
+    def ls_size_why(self, k):
+        """switch 16: '' when the LineStar cut of switch k ('sw_ls_cut' or 'sw_ls_cons') may be made on tonight's slate size, else the words saying why not"""
+        R = self.R0; g = self.games
+        if not R.get('sw_ls_size'): return ''
+        lo, hi = (R.get('ls_min_games'), R.get('ls_max_games')) if k == 'sw_ls_cut' else (R.get('ls_cons_min_games'), R.get('ls_cons_max_games'))
+        if lo is not None and g < lo: return f'{g} games is under the {lo}-game line'
+        if hi is not None and g > hi: return f'{g} games is over the {hi}-game top'
+        return ''
     def pile(self):
-        """The pile: the parts (see _parts_pile), then the cuts of switches 3 and 5."""
+        """The pile: the parts (see _parts_pile), then the cuts of switches 3 and 5, then the LineStar cuts (switches 8 and 9, each on its slate sizes by switch 16)."""
         R = self.R; out = self._parts_pile(); self.pile_before_cuts = len(out); self.cuts = []; self.not_applied = [x for x in self.not_applied if x[0] in ('none_beyond', 'chalk_core', 'depth_step', 'low_minutes')]
         if R['sw_threes'] and [p for p, _ in self.parts] != ['file']:    # switch 3 (a night with no chop holds only file lineups, which all pass)
             T3 = self.file_threes(); out = self._cut(out, [sum(1 for t in itertools.combinations(sorted(lu), 3) if t not in T3) <= R['threes_max'] for lu in out], 'threes')
         if R['sw_top_half'] and out:                                     # switch 5
             v = [sum(self.PJ[i] for i in lu) for lu in out]; sv = sorted(v, reverse=True); line = sv[max(0, min(len(sv) - 1, int(round(R['top_half_keep'] * len(sv))) - 1))]
             out = self._cut(out, [x >= line for x in v], 'top_half')
-        if 'sw_ls_cut' in self.ls_on and out:                            # switch 8: Stokastic's projected ownership less LineStar's, added over the eight; the highest ls_cut_keep share stays
+        why = self.ls_size_why('sw_ls_cut') if 'sw_ls_cut' in self.ls_on else ''          # switch 16: the gap cut is not made on a slate size it is not set for
+        if why and out: self.cuts.append(('ls_cut', len(out), len(out), 'not made: ' + why + ' (switch 16)'))
+        if 'sw_ls_cut' in self.ls_on and out and not why:                # switch 8: Stokastic's projected ownership less LineStar's, added over the eight; the highest ls_cut_keep share stays
             g = [self.OWN[i] - self.LO[i] for i in range(len(self.keys))]; v = [sum(g[i] for i in lu) for lu in out]; sv = sorted(v, reverse=True); line = sv[max(0, min(len(sv) - 1, int(round(R['ls_cut_keep'] * len(sv))) - 1))]
             out = self._cut(out, [x >= line for x in v], 'ls_cut')
-        if 'sw_ls_cons' in self.ls_on and out:                           # switch 9: LineStar's Consistency added over the eight; the lowest ls_cons_keep share stays
+        why = self.ls_size_why('sw_ls_cons') if 'sw_ls_cons' in self.ls_on else ''        # switch 16: the same for the Consistency cut
+        if why and out: self.cuts.append(('ls_cons', len(out), len(out), 'not made: ' + why + ' (switch 16)'))
+        if 'sw_ls_cons' in self.ls_on and out and not why:               # switch 9: LineStar's Consistency added over the eight; the lowest ls_cons_keep share stays
             mv = [x for i, x in enumerate(self.CONS) if x is not None and self.FR[i] < 9999]; dflt = sum(mv) / len(mv) if mv else 0.0
             v = [sum((self.CONS[i] if self.CONS[i] is not None else dflt) for i in lu) for lu in out]; sv = sorted(v); line = sv[max(0, min(len(sv) - 1, int(round(R['ls_cons_keep'] * len(sv))) - 1))]
             out = self._cut(out, [x <= line for x in v], 'ls_cons')
@@ -774,6 +814,29 @@ def bench_note(night):
     if not L['applied']: return head + f"No pile lineup holds more than {k} of them, so nothing changes (switch 15)"
     return head + (f"{L['such_lineups']} of the pile's {L['pile']} lineups hold more than {k} of them ({100.0 * L['share']:.0f}%); the mini-MAX's {L['entries']} may hold no more than {L['most_allowed']} such lineups, "
                    f"the pile's own share, and hold {L['in_the_set']} (switch 15)")
+def ls_size_words(R0, k):
+    """the slate sizes the LineStar cut of switch k is made on, in words"""
+    if not R0.get('sw_ls_size'): return 'every slate size, switch 16 being off'
+    lo, hi = (R0.get('ls_min_games'), R0.get('ls_max_games')) if k == 'sw_ls_cut' else (R0.get('ls_cons_min_games'), R0.get('ls_cons_max_games'))
+    lo = lo if lo and lo > 1 else None
+    if lo is None and hi is None: return 'every slate size'
+    if hi is None: return f'slates of {lo} games or more'
+    if lo is None: return f'slates of {hi} games or fewer'
+    return f'slates of {lo} to {hi} games'
+def linestar_note(night):
+    """one line for the notes (read it after night.pile()): how many games tonight, and for each LineStar cut whether it was made and why or why not"""
+    R0 = night.R0; mp = night.R['min_pile']; head = f"LINESTAR: {night.games} games tonight. "
+    if not night.ls_asked: return head + 'Both LineStar switches (8 and 9) are off: no cut is made'
+    if not night.ls_on: return head + 'No LineStar file tonight (or none of its names found): no LineStar cut is made, and the build is the build with the LineStar cuts off'
+    cl = {c[0]: c for c in night.cuts}; left = {x[0]: x[1] for x in night.not_applied}; out = []
+    for k, n, w, sw in (('sw_ls_cut', 'ls_cut', 'The gap cut', 8), ('sw_ls_cons', 'ls_cons', 'The Consistency cut', 9)):
+        if k not in night.ls_asked: out.append(f'{w} is off (switch {sw})'); continue
+        on = f'{w} (made on {ls_size_words(R0, k)})'; why = night.ls_size_why(k); c = cl.get(n)
+        if why: out.append(f'{on} NOT MADE: {why} (switch 16)')
+        elif c is None: out.append(f'{on} NOT MADE: the pile is empty')
+        elif str(c[3]).startswith('not made'): out.append(f"{on} NOT MADE: it would leave {left.get(n, 'too few')} lineups, under {mp}, so the pile stays at {c[1]}")
+        else: out.append(f'{on} MADE: the pile goes from {c[1]} lineups to {c[2]} (switch {sw})')
+    return head + '. '.join(out)
 def next_tip(tips, t):
     """the first tip time after minute t (None if every game has tipped)"""
     later = sorted({v for v in tips if v is not None and v > t}); return later[0] if later else None

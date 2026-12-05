@@ -210,7 +210,7 @@ INDEX_HTML = r"""<!doctype html>
   <div class="fslot req" id="s_dk"><b>3 · DK entries export</b>
     <span class="fstate">needed to upload — drop or click</span></div>
   <div class="fslot" id="s_ls"><b>4 · LineStar <span style="opacity:.6">(optional)</span></b>
-    <span class="fstate">only warns if it has a player at 0</span></div>
+    <span class="fstate">needed for the LineStar cuts</span></div>
   <div class="fslot" id="s_st"><b>5 · DK contest standings <span style="opacity:.6">(live or final)</span></b>
     <span class="fstate">late swap: drop every contest's file at once · morning: grade — drop or click</span></div>
 </div>
@@ -339,8 +339,8 @@ INDEX_HTML = r"""<!doctype html>
       more than 5 players.
       <b>The 20-max:</b> on 5+ games, every 7th lineup of that 150; on 2–4 games,
       from your pool.</p>
-    <p>4, LineStar, is optional: it only warns if LineStar has someone at 0 whom
-      Stokastic still projects. Every Stokastic file you drop is saved with its time.</p>
+    <p>4, LineStar: the two LineStar cuts read it. Without it no LineStar cut is
+      made and the build is the build without them. Every Stokastic file you drop is saved with its time.</p>
     <p><b>Late swap</b> (mid-slate): put a FRESH Stokastic pull in 1 and your CURRENT DK
       entries export in 3, then press Late swap. It replaces players who are
       out (ruled out, removed, or over a cap you typed). Then a new starter the

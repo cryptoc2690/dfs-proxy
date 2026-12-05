@@ -10,8 +10,8 @@ answer to match.
 --record is the same kind of input for the star-alone switch: a csv with the columns player, games, dk_avg, dk_per_minute (this season, games he
 played, before tonight).  Left out, that switch does nothing.
 --linestar is LineStar's projections file (the columns Name, ProjOwn, Salary and Consistency are read).  Only the two LineStar cuts read it (switch 8,
-ON; switch 9, OFF).  Left out, missing, late or unreadable: those cuts are not made, the build is the fifth handover's build, and counts.json and the
-notes say so.  It never stops the build.
+ON, made on 5 games or more by switch 16; switch 9, ON, made on every slate size).  Left out, missing, late or unreadable: neither cut is made, the
+build is the build with the LineStar cuts off, lineup for lineup, and counts.json and the notes say so.  It never stops the build.
 
 Writes into <folder>:
   lineups.csv   every entry: contest, pick number, the eight players (seat order), salary, how it was picked
@@ -19,7 +19,8 @@ Writes into <folder>:
   counts.json   the counts along the way: players, the list, the core, tonight's depth (depth_tonight), lineups left after each condition, after chop 4,
                 each contest's seed; its notes say in one line what depth was used tonight and why (DEPTH: ...) and in one line which players were
                 counted as low tonight and what the rule did (LOW MINUTES: ...; the same facts are in low_minutes_tonight) and in one line which
-                list players the file marks as not starting and what the hold did at the pick (BENCH HOLD: ...; bench_hold_tonight)
+                list players the file marks as not starting and what the hold did at the pick (BENCH HOLD: ...; bench_hold_tonight) and in one line
+                how many games tonight and whether each LineStar cut was made and why or why not (LINESTAR: ...; linestar.size_switch)
   list.csv      every file player: place on the most-used list, lineups, projected ownership, price, on the list or not (the column beyond_40 marks the
                 players beyond TONIGHT'S depth: the 45 most-used on a night switch 12 steps, the 40 on every other night; projected_minutes is
                 Stokastic's Mins, counted_low marks the players switches 13 and 14 count tonight and not_starting the players switch 15 counts)
@@ -89,7 +90,7 @@ def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record
     notes = [f'not filled (not the mini-MAX or a 20-entry contest): {nm} ({n} entries)' for nm, cid, n, kd in skip]
     matched = [dict(lineup_file_writes=n, projections_file_writes=N.P[N.name_rule[SL.key(n)]]['name'], how=N.name_how.get(SL.key(n)), lineups_kept=c) for n, c in sorted(N.rule_rows.items())]
     for m in matched: notes.append(f"name matched: the lineup file writes {m['lineup_file_writes']}, the projections file {m['projections_file_writes']} (by {m['how']}); {m['lineups_kept']} lineups kept")
-    if N.ls_asked and N.ls_note != 'read': notes.append('LINESTAR: ' + N.ls_note)
+    notes.append(SL.linestar_note(N))
     pn = lambda ks: ' + '.join(f"{N.P[k]['name']} ({N.OWN[N.ix[k]]:.0f}%)" for k in ks); cn = lambda ks: ' + '.join(N.P[k]['name'] for k in ks)
     if N.chalk: notes.append(f"CORE MOVED: Stokastic projects {pn(N.chalk)} owned, at or over the {N.chalk_line:g}% line, so every lineup must hold {cn(N.core_keys)} (the core was {cn(N.core_no_chalk)})")
     if N.chalk_not_moved: notes.append(f"CORE NOT MOVED: {pn(N.chalk_not_moved[0])} is at or over the {N.chalk_line:g}% line, but a core of {cn(N.chalk_not_moved[1])} would leave fewer than {N.R['min_pile']} lineups, so the core stays {cn(N.core_keys)}")
@@ -124,7 +125,10 @@ def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record
              chop_decision=dict(read_on='the second handover build (every switch off)', most_removed_there=(N.plain().NAME[N.plain().most_removed()] if N.plain().most_removed() is not None else None),
                                 his_projected_owned=(N.plain().OWN[N.plain().most_removed()] if N.plain().most_removed() is not None else None), chop_tonight=not N.chop_off()),
              linestar=dict(file=(os.path.basename(linestar) if linestar else None), rows=N.ls_rows, players_matched=len(N.ls), matched_another_way={k: list(v) for k, v in sorted(N.ls_how.items())}, names_not_found=len(N.ls_missing),
-                           file_players_not_listed=[N.NAME[i] for i in range(len(N.keys)) if N.FR[i] < 9999 and not N.HAS[i]] if N.ls else [], switches_asked=[k[3:] for k in N.ls_asked], switches_read_tonight=[k[3:] for k in N.ls_on], note=N.ls_note),
+                           file_players_not_listed=[N.NAME[i] for i in range(len(N.keys)) if N.FR[i] < 9999 and not N.HAS[i]] if N.ls else [], switches_asked=[k[3:] for k in N.ls_asked], switches_read_tonight=[k[3:] for k in N.ls_on], note=N.ls_note,
+                           size_switch=dict(on=bool(N.R0.get('sw_ls_size')), games=N.games, gap_cut_games=[N.R0.get('ls_min_games'), N.R0.get('ls_max_games')], consistency_cut_games=[N.R0.get('ls_cons_min_games'), N.R0.get('ls_cons_max_games')],
+                                            not_made_for_slate_size={k[3:]: N.ls_size_why(k) for k in N.ls_on if N.ls_size_why(k)}),
+                           cuts_made_tonight=[c[0] for c in N.cuts if c[0] in ('ls_cut', 'ls_cons') and not str(c[3]).startswith('not made')]),
              depth_tonight=N.depth_log, low_minutes_tonight=dict(N.low_log, at_the_pick=N.low_pick_log), bench_hold_tonight=dict(switch_on=bool(N.R0.get('sw_bench_hold')), allowed=N.R.get('bench_allowed'), column_in_the_file=any(v is not None for v in N.START), list_players_not_starting=[N.NAME[i] for i in sorted((i for i in N.allowed if (N.BENCHM >> i) & 1), key=lambda i: (N.FR[i], N.NAME[i]))], at_the_pick=N.bench_log), pile_before_cuts=N.pile_before_cuts, cuts=[list(c) for c in N.cuts], switches_not_applied_tonight=[list(x) for x in N.not_applied], passing=len(N.passing), pile_parts=[list(x) for x in N.parts], most_removed=(N.NAME[N.most_removed()] if N.most_removed() is not None else None), no_change_fits=nochop, same_eight_as_an_earlier_one=same, pile=len(pile), contests=meta, notes=notes)
     json.dump(C, open(os.path.join(out, 'counts.json'), 'w'), indent=1); return N, pile, sets, C
 if __name__ == '__main__':

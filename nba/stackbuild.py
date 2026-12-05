@@ -63,9 +63,13 @@ def _write(folder, name, text):
 # switches now carry all of that (none beyond the 40, the 1.25 line) and add the
 # core off the chalk at 65% (switch 10), the 45th when the 40th leaves under 150
 # lineups (12), no more than two players projected under 24 minutes (13) and
-# the bench hold at the pick (15). The two LineStar cuts are OFF here: the user
-# has not chosen a setting for them (check nights in handover9/expected_ls_off).
-STACK_RULES = dict(SL.RULES, sw_ls_cut=False, sw_ls_cons=False)
+# the bench hold at the pick (15).
+# Dec 5 (tenth handover, NBA LineStar By Slate Size Report 12-05): the LineStar
+# cuts as handed over. The Consistency cut (9) on every slate size, the gap cut
+# (8) on 5 games or more only (16). Both read the page's optional LineStar file;
+# no file = no cut, and the build is the ninth handover with the cuts off
+# (check nights in handover10/expected and handover10/expected_no_file).
+STACK_RULES = dict(SL.RULES)
 
 
 def slate_date(day):
@@ -77,7 +81,7 @@ def slate_date(day):
 
 
 def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chosen=None,
-               box=None, rules=None):
+               box=None, rules=None, linestar_path=None):
     """The method, start to finish, from three paths.
 
     -> (night, pile, left_out, fill, skip, by, sets, seed, nums)
@@ -90,6 +94,9 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chos
     is ticked is drawn like a 20-entry contest (no spread). nums = {(name, id):
     contest number}: the handover's numbers first, then the other contests by
     contest id, so a contest's seed is the same whatever else is ticked.
+
+    `linestar_path` = LineStar's projections file, optional. Only the two
+    LineStar cuts read it; without it neither is made.
     """
     ents, _ids, _tip, _team_tip, _dkpos, day = ST.read_dk([dk_path])
     # `box(slate date, [(name, team, projection)])` -> (regulars_out, record): the
@@ -101,7 +108,8 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chos
         regulars_out, record = box(slate_date(day),
                                    [(v["name"], v["team"], v["proj"]) for v in P.values()])
     night = SL.Night(proj_path, lineups_path, rules=STACK_RULES if rules is None else rules,
-                     regulars_out=regulars_out, record=record)
+                     regulars_out=regulars_out, record=record,
+                     linestar=SL.read_linestar(linestar_path) if linestar_path else None)
     seed = day if seed is None else seed
     fill, skip, by = ST.contests_of(ents)
     skip = sorted(skip, key=lambda r: (int(r[1]) if str(r[1]).isdigit() else 0, r[0]))
@@ -193,6 +201,8 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     proj_path = _write(tmp, "proj.csv", proj_text)
     lineups_path = _write(tmp, "lineups.csv", fields[0])
     dk_path = _write(tmp, "dk.csv", dk_text)
+    linestar_path = (_write(tmp, "linestar.csv", linestar_text)
+                     if (linestar_text or "").strip() else None)
 
     no_id = collections.Counter()
 
@@ -225,7 +235,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
         night, pile, left_out, fill, skip, _by, sets, seed, nums = build_sets(
             proj_path, lineups_path, dk_path, enterable,
             chosen=o.get("contests") if isinstance(o.get("contests"), list) else None,
-            box=box)
+            box=box, linestar_path=linestar_path)
     except Exception as exc:                                 # noqa: BLE001
         return {"error": f"The stack could not read the files: {exc}", "notes": notes}
     if seed is None:
@@ -295,6 +305,25 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     if bl and bl.get("applied"):
         say("info", f"Bench hold: the mini-MAX holds {bl['in_the_set']} lineups with two or "
                     f"more bench players, the pile's own share ({100 * bl['share']:.0f}%).")
+    if night.ls_asked and not night.ls_on:
+        say("warn", "No LineStar file was dropped" if not linestar_path else
+            "The LineStar file could not be read (no Name and ProjOwn columns, or "
+            "none of its names matched)")
+        notes[-1]["text"] += ", so no LineStar cut was made in this build."
+    else:
+        made = {c[0]: c for c in night.cuts if c[0] in ("ls_cut", "ls_cons")
+                and not str(c[3]).startswith("not made")}
+        for k, cut, word in (("sw_ls_cut", "ls_cut", "gap"),
+                             ("sw_ls_cons", "ls_cons", "Consistency")):
+            if k not in night.ls_on:
+                continue
+            why = night.ls_size_why(k)
+            if cut in made:
+                say("info", f"LineStar {word} cut: the pile goes from {made[cut][1]:,} "
+                            f"lineups to {made[cut][2]:,}.", "check",
+                    f"LineStar {word} cut: {made[cut][1]:,} to {made[cut][2]:,}")
+            elif why:
+                say("info", f"LineStar {word} cut: not made tonight ({why}).")
     say("info", f"Player list: {len(night.allowed)} of the file's {len(night.used)} players. "
                 f"Lineups: {night.file_rows:,} in the file, {len(night.passing):,} pass the "
                 f"conditions, {len(pile) + len(left_out):,} in the pile.", "check",
