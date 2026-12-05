@@ -59,7 +59,13 @@ def _write(folder, name, text):
 # check nights in handover4/expected_one_core_125). The handover files are not
 # edited; this dict is the one place the tool's settings differ from them.
 # SL.RULES = as handed over; SL.SECOND = the second handover (every switch off).
-STACK_RULES = dict(SL.RULES, sw_none_beyond=True, star_proj=1.25)
+# Dec 5 (ninth handover, NBA Dead Players Report 12-05): the handover's own
+# switches now carry all of that (none beyond the 40, the 1.25 line) and add the
+# core off the chalk at 65% (switch 10), the 45th when the 40th leaves under 150
+# lineups (12), no more than two players projected under 24 minutes (13) and
+# the bench hold at the pick (15). The two LineStar cuts are OFF here: the user
+# has not chosen a setting for them (check nights in handover9/expected_ls_off).
+STACK_RULES = dict(SL.RULES, sw_ls_cut=False, sw_ls_cons=False)
 
 
 def slate_date(day):
@@ -238,7 +244,14 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     say("info", f"{len(games)} games.", "check", f"{len(games)} games")
     nm_of = lambda ks: [night.P[k]["name"] for k in ks if k]
     core_now, core_file = nm_of(night.core_keys), nm_of(night.file_core)
-    if core_now != core_file:
+    if night.chalk:
+        moved = " and ".join(f"{night.P[k]['name']} ({night.OWN[night.ix[k]]:.0f}% owned)"
+                             for k in night.chalk)
+        say("info", "Core: " + " and ".join(core_now) + ". The file's pair is "
+            + " and ".join(core_file) + f"; {moved} is at or over {night.chalk_line:g}%, "
+            "so the core moved off the chalk.", "check",
+            "core " + " + ".join(core_now) + " (moved off the chalk)")
+    elif core_now != core_file:
         say("info", "Core: " + " and ".join(core_now) + ". The file's pair is "
             + " and ".join(core_file) + "; " + " and ".join(nm_of(night.boosted))
             + (" is" if len(night.boosted) == 1 else " are")
@@ -268,6 +281,20 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     for name, left in night.not_applied:
         say("info", f"Not applied tonight ({name.replace('_', ' ')}): it would leave "
                     f"{left} lineups, under {night.R['min_pile']}.")
+    dl, ll, bl = night.depth_log or {}, night.low_log or {}, night.bench_log
+    if dl.get("stepped"):
+        say("info", f"Depth: none beyond the {dl['depth']} most-used tonight (the "
+                    f"{night.R0['depth']} would leave {dl['lineups_at_depth']} lineups).")
+    if ll.get("applied"):
+        say("info", f"Low minutes: {ll['passing_fail']:,} lineups with more than "
+                    f"{ll['allowed']} players projected under {ll['line']:g} minutes are out.",
+            "check", f"low minutes: {ll['passing_fail']:,} lineups out")
+    elif night.R0.get("sw_low_minutes") and not ll.get("column_in_the_file"):
+        say("warn", "The projections file has no Mins column, so the low-minutes rule "
+                    "did nothing in this build.")
+    if bl and bl.get("applied"):
+        say("info", f"Bench hold: the mini-MAX holds {bl['in_the_set']} lineups with two or "
+                    f"more bench players, the pile's own share ({100 * bl['share']:.0f}%).")
     say("info", f"Player list: {len(night.allowed)} of the file's {len(night.used)} players. "
                 f"Lineups: {night.file_rows:,} in the file, {len(night.passing):,} pass the "
                 f"conditions, {len(pile) + len(left_out):,} in the pile.", "check",

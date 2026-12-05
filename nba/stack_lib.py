@@ -1,4 +1,72 @@
-"""The stack, from a night's files, fifth handover folder (NBA Check Our Work Report 12-04): the fourth handover's file with ONE change to the code
+"""The stack, from a night's files, ninth handover folder (NBA Dead Players Report 12-05): the eighth handover's file with THREE new switches.
+Nothing else changes: with switches 13, 14 and 15 off it makes the eighth handover's lineups pick for pick (checked on all 43 nights by
+Prototype/dead/dd_h9_same.py).  It reads the same files; no new input.  The one new thing read is a column the projections file already has (Mins).
+
+  NEW (switch 13, sw_low_minutes, ON).  No lineup may hold more than low_allowed (2) players Stokastic projects under low_line (24) minutes.
+  A player counts when he has a projection over 0 and his Mins cell is a number under the line; a player with no Mins is never counted.
+  It is a condition on a lineup like the others (why_not): it is tested on the file's lineup and again on every lineup the chop makes, so the
+  chop cannot bring a third such player in.  It is read AFTER the core and the depth are set (switches 6, 10, 4 and 12), so those are decided
+  exactly as before.  If it would leave fewer than min_pile (150) lineups it is not applied that night (Night.not_applied, Night.low_log).
+  The chop decision is not touched: it is read the second handover's way on the plain build.  No player is taken out of the pool and no
+  player is given a number of lineups: two of them in a lineup is allowed, three is not.
+  low_col picks the column: 'mins' (Mins, handed over), 'proj' (Projection) or 'ceil' (Ceiling); low_line and low_allowed the line and the count.
+  NEW (switch 14, sw_low_pick, OFF).  The same condition read at the pick only: the pile is left alone and the mini-MAX's 150 are spread among
+  the pile's lineups that pass it (the 20-entry contests are not touched).  Not applied when fewer than the contest's entries pass.
+  With switch 13 on every pile lineup already passes, so switch 14 does nothing.
+  NEW (switch 15, sw_bench_hold, ON).  The bench hold, at the pick only.  The spread takes lineups that are far apart, and that lifts the share of
+  lineups leaning on bench players above the pile's own share.  The hold stops that: the mini-MAX's 150 hold lineups with more than
+  bench_allowed (1) players the file marks as not starting (Starting is not 'true', projection over 0) in no larger a share than the pile does.
+  The spread runs as before among every lineup until that many are in (the pile's share times the entries, rounded), then among the lineups
+  that are not such lineups.  The pile is not changed and the 20-entry contests are not touched.  No player is named and none is taken out.
+  Night.bench_log = what the hold did; stack.py writes it into counts.json (bench_hold_tonight), list.csv (not_starting) and the notes (BENCH HOLD: ...).
+  Night.low_log = the players counted tonight, what the rule left and whether it was applied; stack.py writes it into counts.json
+  (low_minutes_tonight), into list.csv (the last two columns) and into the notes (LOW MINUTES: ...).
+
+The eighth handover's own notes follow, unchanged.
+
+The eighth handover folder (NBA Depth By Pool Size Report 12-04): the seventh handover's file with ONE new switch.
+Nothing else changes: with switch 12 off it makes the seventh handover's lineups pick for pick (checked on all 42 nights by Prototype/dps/dp_h8_same.py).
+It reads the same files; no new input.
+
+  NEW (switch 12, sw_depth_step, ON).  Switch 4 lets no lineup hold a player beyond the 40 most-used in the file.  On a night when that would leave
+  fewer than min_pile (150) lineups, the seventh handover gives the rule up and allows ONE player beyond the 40, however deep he stands.  With
+  switch 12 on, the build first tries no player beyond the depth_step (45) most-used.  If that leaves min_pile lineups or more, that is tonight's
+  depth.  If it does not, the night is built as before (one player beyond the 40 allowed).  On a night when the 40 leaves min_pile or more,
+  nothing changes.  It is read before the chop, like switch 4, and after the core is set (switches 6 and 10).  The chop decision is not touched.
+  Night.depth_log = what was tried and what tonight's depth is; stack.py writes it into counts.json (depth_tonight) and into the notes (DEPTH: ...).
+
+The seventh handover's own notes follow, unchanged.
+
+The seventh handover folder (NBA Core Off The Chalk Report 12-04): the sixth handover's file with ONE new switch and its
+small-slate switch.  Nothing else changes: with switch 10 off it makes the sixth handover's lineups pick for pick (checked on all 42 nights by
+Prototype/coc/c7_same.py).  It reads Stokastic's projections file only; no new input.
+
+  NEW (switch 10, sw_chalk_core, ON).  When one of the file's two core players is projected chalk_own (65) % owned or more by Stokastic, he no longer
+  counts as the core: every lineup must hold the OTHER core player.  He is not taken out of any lineup; he only stops being enough by himself.  When the
+  other core player is flagged by switch 6 (a role player stepping up) or is over the line too, the core is the next pair of the file among players who
+  are neither (every lineup holds one of them).  It is read after switch 6 and before the last man.  If the new core would leave fewer than min_pile
+  (150) lineups the core is not moved that night (Night.not_applied, Night.chalk_not_moved).  The chop decision is not touched: it is read the second
+  handover's way on the plain build, whatever the core is.
+  NEW (switch 11, sw_chalk_small, OFF).  The same move on a small slate (small_games = 4 or fewer games), at its own line chalk_own_small.  Off: on a
+  small slate switch 10 never moves the core (Night.chalk_small_off names the player who was over the line).
+  Night.chalk = the core player or players the core moved off ([] when nothing moved); Night.core_no_chalk = the core before the move.
+
+The sixth handover's own notes follow, unchanged.
+
+The sixth handover folder (NBA LineStar On The Stack Report 12-04): the fifth handover's file with LineStar's projections
+file as an OPTIONAL fourth input and two cuts of the finished pile that read it.  Nothing else changes: with both new switches off, or with no LineStar
+file, it makes the fifth handover's lineups pick for pick (checked on all 42 nights by Prototype/lso/l6_same.py).
+
+  NEW (switch 8, sw_ls_cut, ON).  After the other cuts, the pile keeps the ls_cut_keep (two thirds) of its lineups with the most projected ownership in
+  Stokastic's favour: for each player Stokastic's projected ownership less LineStar's, added over the eight.  A player LineStar does not list adds nothing.
+  NEW (switch 9, sw_ls_cons, OFF).  After that, the pile keeps the ls_cons_keep (three quarters) of its lineups with the lowest LineStar Consistency,
+  added over the eight (a player LineStar does not list counts as the average of the file's players).
+  Night(..., linestar=read_linestar(path)).  A night with no LineStar file, or a file that will not read: both switches do nothing, the build is the
+  fifth handover's build, and Night.ls_note says so.  A cut that would leave fewer than min_pile (150) lineups is not made (as every cut here).
+
+The fifth handover's own notes follow, unchanged.
+
+The fifth handover folder (NBA Check Our Work Report 12-04): the fourth handover's file with ONE change to the code
 and one setting written the way the tool already runs it.
 
   CHANGE (switch 7, sw_names, ON).  The lineup file was read by its seat cells, which are DraftKings' spelling.  A player the projections file spells another
@@ -23,6 +91,15 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
                      lineup must hold the OTHER core player; the stepped-up one no longer counts as the core by himself.  Needs each file player's
                      games and season average from the box scores (Night(..., record={player: (games, average, points a minute)})).
   7. sw_names        ON.   the name match, above.
+  8. sw_ls_cut       ON.   LineStar: the pile keeps its two thirds with the most projected ownership in Stokastic's favour.  Needs the LineStar file.
+  9. sw_ls_cons      OFF.  LineStar: the pile keeps its three quarters with the lowest LineStar Consistency.  Needs the LineStar file.
+ 10. sw_chalk_core   ON.   the core moves off a core player Stokastic projects 65% owned or more: every lineup must hold the other core player.
+ 11. sw_chalk_small  OFF.  switch 10 on a slate of 4 games or fewer (off = the core is never moved there).
+ 12. sw_depth_step   ON.   on a night when switch 4 would leave fewer than 150 lineups: no player beyond the 45 most-used is tried before one player
+                     beyond the 40 is allowed.
+ 13. sw_low_minutes  ON.   no lineup holds more than 2 players projected under 24 minutes (Stokastic's Mins), in the pile.
+ 14. sw_low_pick     OFF.  the same condition at the pick only (the mini-MAX's 150 spread among the pile lineups that pass).
+ 15. sw_bench_hold   ON.   at the pick: the mini-MAX's 150 hold lineups with two or more players not starting in no larger a share than the pile.
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -83,8 +160,34 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              sw_names=True,      # 7. ON.  the name match: a lineup-file name the projections file spells another way is matched (match_names); the DraftKings id, tip and seats are found the same way
              # ---- small slates.  Handed over EMPTY: a small slate runs like every other night (no version won on the 13 small nights).
              small_games=4,      #    a small slate = this many games or fewer (read from the projections file: its teams with a priced player, halved)
-             small={})           #    settings that replace the ones above on a small slate only, for example dict(depth=30).  Empty = no difference
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names')
+             small={},           #    settings that replace the ones above on a small slate only, for example dict(depth=30).  Empty = no difference
+             # ---- the sixth handover (Dec 4, LineStar On The Stack): LineStar's projections file, an optional fourth input, read by two cuts of the pile
+             sw_ls_cut=True,     # 8. ON.   the pile keeps the ls_cut_keep share of its lineups with the most projected ownership in Stokastic's favour (Stokastic's number less LineStar's, added over the eight)
+             ls_cut_keep=2 / 3.0,
+             sw_ls_cons=False,   # 9. OFF.  then the pile keeps the ls_cons_keep share of its lineups with the lowest LineStar Consistency (added over the eight)
+             ls_cons_keep=0.75,
+             # ---- the seventh handover (Dec 4, Core Off The Chalk): the core moves off a very popular core player.  Reads Stokastic's file only.
+             sw_chalk_core=True,  # 10. ON.  when one of the file's two core players is projected chalk_own % owned or more by Stokastic, he no longer counts as the core:
+                                 #     every lineup must hold the OTHER core player (he is not taken out of the lineups; he only stops being enough by himself)
+             chalk_own=65.0,     #     the line, in % projected owned by Stokastic (65 and over)
+             sw_chalk_small=False,  # 11. OFF.  the same move on a small slate (small_games or fewer games).  Off = on a small slate the core is never moved by switch 10
+             chalk_own_small=65.0,  #     the line on a small slate, when switch 11 is on
+             # ---- the eighth handover (Dec 4, Depth By Pool Size): the depth rule on the nights the 40 cannot be applied.  Reads the same files.
+             sw_depth_step=True,  # 12. ON.  when no player beyond the 40 most-used would leave fewer than min_pile lineups, no player beyond the depth_step
+                                 #     most-used is tried first; only if that also leaves fewer than min_pile is one player beyond the 40 allowed (as before)
+             depth_step=45,      #     the place tried (45 to 50 all win on the 42 nights; 44 is a trade, 55 is out)
+             # ---- the ninth handover (Dec 5, Dead Players): a lineup may not lean on too many players who are not projected to play.  Reads the same files.
+             sw_low_minutes=True,  # 13. ON.  no lineup holds more than low_allowed players under low_line in the column low_col; tested on the file's lineup and on
+                                 #     every lineup the chop makes.  Not applied on a night it would leave fewer than min_pile lineups
+             low_col='mins',     #     the column of the projections file: 'mins' (Mins) | 'proj' (Projection) | 'ceil' (Ceiling)
+             low_line=24.0,      #     under this.  On the 43 nights 22, 23, 24, 25 and 26 minutes all win; 24 is the line the real top 20 separate on most
+             low_allowed=2,      #     a lineup may hold this many (one allowed is a trade, none is out, three does next to nothing)
+             sw_low_pick=False,  # 14. OFF.  the same condition at the pick only: the mini-MAX's 150 are spread among the pile lineups that pass
+             sw_bench_hold=True, # 15. ON.  the bench hold, at the pick: the mini-MAX's 150 hold lineups with more than bench_allowed players not starting in
+                                 #     no larger a share than the pile does (the spread lifts that share; the hold puts it back)
+             bench_allowed=1)    #     a lineup with more than this many players not starting is the kind that is held (none allowed and two allowed are level)
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold')
+LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
 FIRST = dict(SECOND, chop_within=None, skip_night50=False)     # the first handover (NBA Stack Handover Report 12-02)
@@ -96,15 +199,19 @@ def num(x):
     try: return float(str(x).replace('%', '').replace('$', '').replace(',', '').strip())
     except Exception: return 0.0
 def rd(p): return open(p, encoding='utf-8-sig', errors='replace', newline='')
+def numx(x):
+    """a cell as a number; None when the cell is empty or the column is not in the file"""
+    return num(x) if x is not None and str(x).strip() != '' else None
 def read_proj(path):
-    """the Stokastic projections file -> {key: name, team, opp, sal, pos (seat bits), proj, own}.  Columns read: Player, Team, Opponent, Salary, Position,
-    Projection (or 'Projected FP'), Ownership %."""
+    """the Stokastic projections file -> {key: name, team, opp, sal, pos (seat bits), proj, own, mins, ceil}.  Columns read: Player, Team, Opponent, Salary,
+    Position, Projection (or 'Projected FP'), Ownership %, and for switches 13 and 14 Mins and Ceiling (None when the cell is empty)."""
     P = {}
     for r in csv.DictReader(rd(path)):
         nm = (r.get('Player') or '').strip()
         if not nm: continue
         pos = sum(PB.get(x.strip(), 0) for x in (r.get('Position') or '').replace(',', '/').split('/'))
-        P[key(nm)] = dict(name=nm, team=(r.get('Team') or '').strip(), opp=(r.get('Opponent') or '').strip(), sal=num(r.get('Salary')), pos=pos, proj=num(r.get('Projection') if 'Projection' in r else r.get('Projected FP')), own=num(r.get('Ownership %')))
+        P[key(nm)] = dict(name=nm, team=(r.get('Team') or '').strip(), opp=(r.get('Opponent') or '').strip(), sal=num(r.get('Salary')), pos=pos, proj=num(r.get('Projection') if 'Projection' in r else r.get('Projected FP')), own=num(r.get('Ownership %')), mins=numx(r.get('Mins')), ceil=numx(r.get('Ceiling')),
+                    start=None if r.get('Starting') is None else str(r.get('Starting')).strip().lower() == 'true')      # None = the file has no Starting column
     return P
 def read_rows(path):
     """Stokastic's lineup file -> every row as (8 names as the seat cells write them, the Salary the row gives (0 if none), the same 8 players as the
@@ -119,6 +226,40 @@ def read_rows(path):
     return L
 def read_lineups(path): return [row[0] for row in read_rows(path)]
 SUFFIX = ('jr', 'sr', 'ii', 'iii', 'iv')
+def read_linestar(path):
+    """LineStar's projections file -> [(name as LineStar writes it, projected ownership %, salary, Consistency)], one for each row, in the file's order.
+    Columns read: Name, ProjOwn, Salary, Consistency.  No path, a file that is not there, or one without Name and ProjOwn -> [] (the LineStar switches then do nothing)."""
+    if not path or not os.path.exists(path): return []
+    out = []
+    try:
+        for r in csv.DictReader(rd(path)):
+            nm = (r.get('Name') or '').strip()
+            if nm:
+                if 'ProjOwn' not in r: return []
+                out.append((nm, num(r.get('ProjOwn')), num(r.get('Salary')), num(r.get('Consistency'))))
+    except Exception: return []
+    return out
+LS_SUFFIX = SUFFIX + ('v',)
+def match_linestar(P, rows):
+    """LineStar's rows -> ({projections key: (LineStar's projected ownership, Consistency)}, {LineStar name matched another way: (projections name, how)}, the names not found).
+    As written; then a known other spelling (ALIAS); then the same name without jr / sr / ii / iii / iv / v when ONE projections player has it; then, for a
+    name still not found, the ONE projections player not yet matched with the same last name and the same price.  (Two rows for one player: the later row.)"""
+    bare = lambda k: ' '.join(t for t in k.split() if t not in LS_SUFFIX); last = lambda k: (bare(k).split() or [''])[-1]; bk = collections.defaultdict(list)
+    for k in P: bk[bare(k)].append(k)
+    sal = {r[0]: r[2] for r in rows}; names = list(sal); J = {}; how = {}
+    for nm in names:
+        k = key(nm); r = known(k, P); h = None if r is None else 'as written' if r == k else 'known spelling'
+        if r is None and len(bk.get(bare(k), [])) == 1: r, h = bk[bare(k)][0], 'suffix'
+        J[nm] = r; how[nm] = h
+    taken = {v for v in J.values() if v}
+    for nm in names:
+        if J[nm]: continue
+        c = [q for q in P if q not in taken and last(q) == last(key(nm)) and abs(P[q]['sal'] - sal[nm]) < 1]
+        if len(c) == 1: J[nm] = c[0]; how[nm] = 'last name and price'; taken.add(c[0])
+    got = {}
+    for nm, o, _, c in rows:
+        if J[nm]: got[J[nm]] = (o, c)
+    return got, {nm: (P[J[nm]]['name'], how[nm]) for nm in names if J[nm] and how[nm] != 'as written'}, [nm for nm in names if not J[nm]]
 def first_last(k):
     """a name's key -> (first name, last name), a trailing jr / sr / ii / iii / iv dropped"""
     w = k.split()
@@ -207,6 +348,14 @@ def fits(ms):
                 used[s] = False
         return False
     return rec(0)
+LOW_WORDS = {'mins': ('projected under {x:g} minutes', 'Mins'), 'proj': ('projected under {x:g} points', 'Projection'), 'ceil': ('with a Ceiling under {x:g}', 'Ceiling')}
+def low_words(R): return 'players ' + LOW_WORDS[R.get('low_col', 'mins')][0].format(x=R.get('low_line', 24.0))
+def low_values(night, col):
+    """each player's number in the column the low rule reads (None = no number: never counted)"""
+    if col == 'mins': return list(night.MINS)
+    if col == 'ceil': return list(night.CEILV)
+    if col == 'proj': return list(night.PJ)
+    raise ValueError(col)
 def core_pair(rows):
     """the two players together in the most lineups of the file.  A tie goes to the pair whose first lineup sits higher in the file, then to the pair
     first by name (the two keys sorted, compared as text).  rows = every lineup of the file as 8 keys."""
@@ -217,9 +366,10 @@ def core_pair(rows):
             if g not in first: first[g] = i
     top = max(cnt.values()); tied = [g for g, v in cnt.items() if v == top]; g = min(tied, key=lambda x: (first[x], x)); return list(g), top
 class Night:
-    def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None):
+    def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None, linestar=None, _no_chalk=False):
         """regulars_out = {team as the projections file writes it: how many of its regulars are out tonight} (only the last-man switch reads it)
-        record = {player name: (games played this season before tonight, his average DraftKings points in them, his points a minute in them)} (only the star-alone switch reads it)"""
+        record = {player name: (games played this season before tonight, his average DraftKings points in them, his points a minute in them)} (only the star-alone switch reads it)
+        linestar = read_linestar(LineStar's projections file) (only switches 8 and 9 read it; None or [] = no LineStar tonight)"""
         R0 = dict(RULES if rules is None else rules); P = read_proj(proj_path); self.games = len({p['team'] for p in P.values() if p['sal'] > 0 and p['team']}) // 2
         self.small = bool(R0.get('small')) and self.games <= R0.get('small_games', 4)       # a small slate with its own settings
         if self.small: R0 = dict(R0, **R0['small'])
@@ -246,25 +396,49 @@ class Night:
         self.SAL = [int(round(P[k]['sal'])) for k in keys]; self.PM = [P[k]['pos'] for k in keys]; self.OWN = [P[k]['own'] for k in keys]; self.PJ = [P[k]['proj'] or 0.0 for k in keys]; self.NAME = [P[k]['name'] for k in keys]; self.TEAM = [P[k]['team'] for k in keys]
         self.FR = [self.place.get(k) or 9999 for k in keys]; self.U5 = [1 if self.OWN[i] < R['under'] else 0 for i in range(N)]; self.STAR = [1 if P[k]['sal'] >= R['star'] else 0 for k in keys]; self.B40 = [1 if self.FR[i] > R['depth'] else 0 for i in range(N)]
         bit = lambda sel: sum(1 << i for i in range(N) if sel(i)); pool = {key(n) for n in (pool_names or [])} if R['pool'] else set(); self.pool = pool
+        # switches 13 and 14: the players counted as low tonight (a projection over 0, and the column's cell a number under the line)
+        self.MINS = [P[k].get('mins') for k in keys]; self.CEILV = [P[k].get('ceil') for k in keys]; self.LOWV = low_values(self, R.get('low_col', 'mins'))
+        self.LOWM = bit(lambda i: self.PJ[i] > 0 and self.LOWV[i] is not None and self.LOWV[i] < R.get('low_line', 24.0)); self.low_on = False; self.low_log = None; self.low_pick_log = None
+        # switch 15: the players the file marks as not starting (a projection over 0; nobody when the file has no Starting column)
+        self.START = [P[k].get('start') for k in keys]; self.BENCHM = bit(lambda i: self.PJ[i] > 0 and self.START[i] is False); self.bench_log = None
         on_list = lambda i: (keys[i] in pool) or (self.FR[i] < 9999 and not (self.OWN[i] < R['own_floor'] and self.FR[i] > R['list_depth']))
         self.ALLOWM = bit(on_list); self.COREM = sum(1 << ix[k] for k in self.core_keys if k in ix); self.TOP8M = bit(lambda i: self.FR[i] <= 8); self.TOP20M = bit(lambda i: self.FR[i] <= 20); self.STARM = bit(lambda i: self.STAR[i]); self.B40M = bit(lambda i: self.B40[i])
         self.allowed = [i for i in range(N) if (self.ALLOWM >> i) & 1]; self.order = sorted(self.allowed, key=lambda i: (self.FR[i], self.NAME[i])); self.opos = {i: j for j, i in enumerate(self.order)}
+        # ---- LineStar (switches 8 and 9): the file is matched whenever it is given; it is READ only by a LineStar switch that is on
+        self.ls_rows = len(linestar or []); self.ls, self.ls_how, self.ls_missing = match_linestar(P, linestar) if linestar else ({}, {}, [])
+        self.HAS = [k in self.ls for k in keys]; self.LO = [self.ls[k][0] if k in self.ls else self.OWN[i] for i, k in enumerate(keys)]; self.CONS = [self.ls[k][1] if k in self.ls else None for k in keys]
+        self.ls_asked = [k for k in LS_SWITCHES if R0.get(k)]; self.ls_on = list(self.ls_asked) if self.ls else []
+        self.ls_note = '' if not self.ls_asked else 'read' if self.ls_on else 'no LineStar file tonight (or none of its names found): the LineStar switches do nothing, the build is the build without them'
         self.file_core = list(self.core_keys); self.boosted = []        # switch 6: the core as the file gives it, and which of the two read boosted
+        def bo(k):
+            if not (R['sw_star_core'] and self.record): return False
+            r = self.rec(k); i = ix.get(k)
+            if not r or i is None or r[0] < R['star_games']: return False
+            return bool(r[1] and self.PJ[i] >= R['star_proj'] * r[1]) if R['star_line'] == 'proj' else bool(r[2] is not None and r[2] < R['star_rate'])
+        def next_pair(skip):                                             # the pair of players not skipped who are together in the most file lineups (ties: the pair met first in the file, then by name)
+            c = collections.Counter(); first = {}
+            for n_, lu in enumerate([x for x in L if all(k in ix for k in x)]):
+                for g in itertools.combinations(sorted(k for k in lu if not skip(k)), 2):
+                    c[g] += 1
+                    if g not in first: first[g] = n_
+            if not c: return None
+            top = max(c.values()); return list(min((g for g, q in c.items() if q == top), key=lambda g: (first[g], g)))
         if R['sw_star_core'] and self.record:
-            def bo(k):
-                r = self.rec(k); i = ix.get(k)
-                if not r or i is None or r[0] < R['star_games']: return False
-                return bool(r[1] and self.PJ[i] >= R['star_proj'] * r[1]) if R['star_line'] == 'proj' else bool(r[2] is not None and r[2] < R['star_rate'])
             self.boosted = [k for k in self.core_keys if bo(k)]; strong = [k for k in self.core_keys if not bo(k)]
             if self.boosted and strong: self.core_keys = [strong[0]]
-            elif self.boosted:                                           # both boosted: the pair of not-boosted players together in the most file lineups (ties: the pair met first in the file, then by name)
-                c = collections.Counter(); first = {}
-                for n_, lu in enumerate([x for x in L if all(k in ix for k in x)]):
-                    for g in itertools.combinations(sorted(k for k in lu if not bo(k)), 2):
-                        c[g] += 1
-                        if g not in first: first[g] = n_
-                top = max(c.values()); self.core_keys = list(min((g for g, q in c.items() if q == top), key=lambda g: (first[g], g)))
+            elif self.boosted: self.core_keys = next_pair(bo)            # both boosted: the next pair among the players not boosted
             self.COREM = sum(1 << ix[k] for k in self.core_keys if k in ix)
+        # switch 10 (the seventh handover): the core moves off a core player Stokastic projects chalk_own % owned or more.  The other core player alone; when
+        # the other one is boosted (switch 6) or over the line too, the next pair of the file among players who are neither.
+        # On a small slate (small_games or fewer) it acts only when switch 11 is on, at that slate's own line.
+        self.chalk = []; self.core_no_chalk = list(self.core_keys); self.chalk_not_moved = None; self.chalk_small_off = []
+        small_slate = self.games <= R0.get('small_games', 4); self.chalk_line = R.get('chalk_own_small', R.get('chalk_own')) if small_slate else R.get('chalk_own')
+        if R0.get('sw_chalk_core') and not _no_chalk:
+            y = self.chalk_line; pair = [k for k in self.file_core if k in ix]; over = [k for k in pair if self.OWN[ix[k]] >= y]
+            if over and small_slate and not R0.get('sw_chalk_small'): self.chalk_small_off = list(over)      # over the line on a small slate with switch 11 off: said in the notes, nothing moves
+            elif over:
+                fl = lambda k: bo(k) or ((k in over) if k in pair else self.OWN[ix[k]] >= y); good = [k for k in pair if not fl(k)]; core = [good[0]] if good else (next_pair(fl) or pair)
+                if sorted(core) != sorted(self.core_keys): self.chalk = list(over); self.core_keys = list(core); self.COREM = sum(1 << ix[k] for k in self.core_keys if k in ix)
         self.last_man = None; self.MUSTM = 0                             # switch 2: the file player, $5,500 or less, 60%+ projected, on a team with 3+ regulars out; the highest projected ownership (then the name)
         if R['sw_last_man'] and self.regulars_out:
             ro = {str(t).strip().upper(): int(n) for t, n in self.regulars_out.items()}
@@ -272,9 +446,48 @@ class Night:
             if c: self.last_man = min(c, key=lambda i: (-self.OWN[i], self.NAME[i])); self.MUSTM = 1 << self.last_man
         self.FL = [tuple(ix[k] for k in lu) for lu in L if all(k in ix for k in lu)]; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
         self.not_applied = []                                            # (switch, the lineups it would have left)
+        # switch 12 (the eighth handover): when no player beyond the 40 most-used would leave fewer than min_pile lineups, no player beyond the depth_step
+        # (45) most-used is tried BEFORE one player beyond the 40 is allowed.  It stands if it leaves min_pile or more; if not, the night is as before.
+        self.depth_log = dict(file_players=len(self.used), depth=R['depth'], allowed=R['max_beyond'], lineups_at_depth=None, step_tried=None, lineups_at_step=None, stepped=False)
         if R0['sw_none_beyond']:
+            n = len(self._parts_pile()); self.depth_log['lineups_at_depth'] = n
+            if n < R['min_pile']:
+                x = R0.get('depth_step') if R0.get('sw_depth_step') else None
+                if x and x > R['depth']:
+                    d0 = R['depth']; self._set_depth(x); n2 = len(self._parts_pile()); self.depth_log.update(step_tried=x, lineups_at_step=n2)
+                    if n2 >= R['min_pile']: self.depth_log.update(stepped=True, depth=x)
+                    else: self._set_depth(d0); self.not_applied.append(('depth_step', n2))
+                if not self.depth_log['stepped']:
+                    self.not_applied.append(('none_beyond', n)); R['max_beyond'] = R0['max_beyond']; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]; self.depth_log['allowed'] = R['max_beyond']
+        self.depth_log['players_beyond'] = sum(1 for i in range(N) if self.FR[i] < 9999 and self.B40[i])
+        if self.chalk:                                                   # switch 10 leaves fewer than min_pile lineups: the core is not moved tonight (the night is read again without it)
             n = len(self._parts_pile())
-            if n < R['min_pile']: self.not_applied.append(('none_beyond', n)); R['max_beyond'] = R0['max_beyond']; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
+            if n < R['min_pile']:
+                was = (list(self.chalk), list(self.core_keys)); self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=True)
+                self.not_applied.append(('chalk_core', n)); self.chalk_not_moved = was; return          # (the night read again has already taken the low-minutes step)
+        self._low_step()
+    def _low_step(self):
+        """switch 13 (the ninth handover): no lineup holds more than low_allowed players under low_line.  Read last, after the core and the depth are
+        set as before.  It stands if it leaves min_pile lineups or more; if not, it is not applied tonight and the night is as before."""
+        R = self.R; R0 = self.R0; N = len(self.keys); col = R.get('low_col', 'mins'); fl = [i for i in range(N) if (self.LOWM >> i) & 1]
+        on_list = sorted((i for i in fl if (self.ALLOWM >> i) & 1), key=lambda i: (self.FR[i], self.NAME[i]))
+        self.low_log = dict(switch_on=bool(R0.get('sw_low_minutes')), column=LOW_WORDS[col][1], line=R.get('low_line'), allowed=R.get('low_allowed'), column_in_the_file=any(v is not None for v in self.LOWV),
+                            players_counted=len(fl), list_players_counted=[[self.NAME[i], self.LOWV[i]] for i in on_list], passing_before=len(self.passing), passing_fail=None, passing_after=None, lineups_left=None, applied=False)
+        if not R0.get('sw_low_minutes') or not self.LOWM: return
+        self.low_log['passing_fail'] = sum(1 for lu in self.passing if self.low_fails(lu))
+        self.low_on = True; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]; n = len(self._parts_pile()); self.low_log.update(passing_after=len(self.passing), lineups_left=n)
+        if n >= R['min_pile']: self.low_log['applied'] = True; return
+        self.low_on = False; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]; self.not_applied.append(('low_minutes', n))
+    def bench_fails(self, lu):
+        """does the lineup hold more than bench_allowed players the file marks as not starting (the kind of lineup switch 15 holds)"""
+        return (self.mask(lu) & self.BENCHM).bit_count() > self.R.get('bench_allowed', 1)
+    def low_fails(self, lu):
+        """does the lineup hold more than low_allowed of tonight's low players"""
+        return (self.mask(lu) & self.LOWM).bit_count() > self.R.get('low_allowed', 2)
+    def _set_depth(self, x):
+        """the depth rule read at another place: who stands beyond it, and the passing lineups counted again"""
+        self.R['depth'] = x; n = len(self.keys); self.B40 = [1 if self.FR[i] > x else 0 for i in range(n)]; self.B40M = sum(1 << i for i in range(n) if self.B40[i])
+        self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
     def rec(self, k):
         """a projections player's box-score record.  The box score may spell him another way (ESPN writes Cam Thomas for Cameron Thomas, Elijah Harkless for
         EJ Harkless): with sw_names on, his projections name, then the lineup file's spelling of him, then a known spelling, then the ONE record name no
@@ -306,7 +519,8 @@ class Night:
         if R['top20'] and (m & self.TOP20M).bit_count() < 2: f.append('under two of the 20 most-used')
         ms = R['max_star'] if max_star == 'rule' else max_star
         if ms is not None and (m & self.STARM).bit_count() > ms: f.append('too many $9,000 players')
-        if beyond and R['max_beyond'] is not None and (m & self.B40M).bit_count() > R['max_beyond']: f.append('too many beyond the 40 most-used')
+        if beyond and R['max_beyond'] is not None and (m & self.B40M).bit_count() > R['max_beyond']: f.append(f"too many beyond the {R['depth']} most-used")
+        if self.low_on and (m & self.LOWM).bit_count() > R['low_allowed']: f.append('too many ' + low_words(R))
         if not f and not fits(tuple(sorted(self.PM[i] for i in lu))): f.append('the seats do not fill')
         return f
     def passes(self, lu): return not self.why_not(lu)
@@ -323,6 +537,7 @@ class Night:
         if R['top20']: step('two of the 20 most-used', lambda lu: (self.mask(lu) & self.TOP20M).bit_count() >= 2)
         if R['max_beyond'] is not None: step(f"no more than {R['max_beyond']} beyond the {R['depth']} most-used", lambda lu: sum(self.B40[i] for i in lu) <= R['max_beyond'])
         if R['max_star'] is not None: step('no more than one $9,000 player', lambda lu: self.stars(lu) <= R['max_star'])
+        if getattr(self, 'low_on', False): step(f"no more than {R['low_allowed']} {low_words(R)}", lambda lu: (self.mask(lu) & self.LOWM).bit_count() <= R['low_allowed'])
         step('the seats fill', lambda lu: len(set(lu)) == 8 and fits(tuple(sorted(self.PM[i] for i in lu)))); return out
     def protected(self):
         """the players the chop never takes out, as a bit mask (see chop_protect)"""
@@ -364,12 +579,19 @@ class Night:
     def chop4(self, src, log=None): return self.chop(src, 2, log)
     def pile(self):
         """The pile: the parts (see _parts_pile), then the cuts of switches 3 and 5."""
-        R = self.R; out = self._parts_pile(); self.pile_before_cuts = len(out); self.cuts = []; self.not_applied = [x for x in self.not_applied if x[0] == 'none_beyond']
+        R = self.R; out = self._parts_pile(); self.pile_before_cuts = len(out); self.cuts = []; self.not_applied = [x for x in self.not_applied if x[0] in ('none_beyond', 'chalk_core', 'depth_step', 'low_minutes')]
         if R['sw_threes'] and [p for p, _ in self.parts] != ['file']:    # switch 3 (a night with no chop holds only file lineups, which all pass)
             T3 = self.file_threes(); out = self._cut(out, [sum(1 for t in itertools.combinations(sorted(lu), 3) if t not in T3) <= R['threes_max'] for lu in out], 'threes')
         if R['sw_top_half'] and out:                                     # switch 5
             v = [sum(self.PJ[i] for i in lu) for lu in out]; sv = sorted(v, reverse=True); line = sv[max(0, min(len(sv) - 1, int(round(R['top_half_keep'] * len(sv))) - 1))]
             out = self._cut(out, [x >= line for x in v], 'top_half')
+        if 'sw_ls_cut' in self.ls_on and out:                            # switch 8: Stokastic's projected ownership less LineStar's, added over the eight; the highest ls_cut_keep share stays
+            g = [self.OWN[i] - self.LO[i] for i in range(len(self.keys))]; v = [sum(g[i] for i in lu) for lu in out]; sv = sorted(v, reverse=True); line = sv[max(0, min(len(sv) - 1, int(round(R['ls_cut_keep'] * len(sv))) - 1))]
+            out = self._cut(out, [x >= line for x in v], 'ls_cut')
+        if 'sw_ls_cons' in self.ls_on and out:                           # switch 9: LineStar's Consistency added over the eight; the lowest ls_cons_keep share stays
+            mv = [x for i, x in enumerate(self.CONS) if x is not None and self.FR[i] < 9999]; dflt = sum(mv) / len(mv) if mv else 0.0
+            v = [sum((self.CONS[i] if self.CONS[i] is not None else dflt) for i in lu) for lu in out]; sv = sorted(v); line = sv[max(0, min(len(sv) - 1, int(round(R['ls_cons_keep'] * len(sv))) - 1))]
+            out = self._cut(out, [x <= line for x in v], 'ls_cons')
         return out
     def _parts_pile(self):
         """The pile before any cut, in the order of RULES['piles']: for each part in turn, every passing lineup in file order ('file' as it is, 'one' with one seat
@@ -434,25 +656,35 @@ def fits_rest(ms, s):
                 used[q] = False
         return False
     return rec(0)
-def spread(night, pile, rng, want=150, twin=None):
+def spread(night, pile, rng, want=150, twin=None, flag=None, quota=0):
     """The 150, far apart.  The first is taken at random.  After that, every lineup not yet taken is scored by the most players it shares with any lineup
     already taken; one of the lineups with the lowest score is taken at random; repeat.  With `want` lineups or fewer in the pile: all of them, shuffled.
     Chance: rng.randrange(n) once, then rng.choice(candidates in pile order) for each further pick.
     twin (the 'twin' pick): twin[k] = the passing lineup pile lineup k came from; once a lineup is taken, every other lineup from the same passing lineup
-    counts as sharing all 8 with it (it is taken only when nothing else is left at a lower score)."""
+    counts as sharing all 8 with it (it is taken only when nothing else is left at a lower score).
+    flag, quota (the hold, switch 15): flag[k] = pile lineup k is the kind that is held.  The spread is the same until `quota` flagged lineups are in;
+    after that the next lineup is taken from the lineups not flagged (lowest score among those, at random), while any are left.
+    With quota 0 the first lineup is also taken from the lineups not flagged.  flag None = the spread as it always was, pick for pick."""
     n = len(pile); Pm = [night.mask(lu) for lu in pile]
     if n <= want: idx = list(range(n)); rng.shuffle(idx); return [pile[i] for i in idx]
     sib = {}
     if twin is not None:
         for k, t in enumerate(twin): sib.setdefault(t, []).append(k)
-    first = rng.randrange(n); chosen = [first]; mx = [(m & Pm[first]).bit_count() for m in Pm]; mx[first] = 99
+    if flag is not None and quota <= 0: ok = [i for i in range(n) if not flag[i]]; first = ok[rng.randrange(len(ok))] if ok else rng.randrange(n)
+    else: first = rng.randrange(n)
+    chosen = [first]; mx = [(m & Pm[first]).bit_count() for m in Pm]; mx[first] = 99; have = int(bool(flag[first])) if flag is not None else 0
     def mark(j):
         if twin is not None:
             for k in sib[twin[j]]:
                 if mx[k] < 8: mx[k] = 8
     mark(first)
     while len(chosen) < want:
-        lo = min(mx); cands = [i for i, v in enumerate(mx) if v == lo]; j = rng.choice(cands); chosen.append(j); mj = Pm[j]; mx[j] = 99
+        cands = None
+        if flag is not None and have >= quota:          # the hold: enough flagged lineups are in, so the next comes from the lineups not flagged
+            el = [v for i, v in enumerate(mx) if v < 99 and not flag[i]]
+            if el: lo = min(el); cands = [i for i, v in enumerate(mx) if v == lo and not flag[i]]
+        if cands is None: lo = min(mx); cands = [i for i, v in enumerate(mx) if v == lo]
+        j = rng.choice(cands); chosen.append(j); mj = Pm[j]; mx[j] = 99; have += int(bool(flag[j])) if flag is not None else 0
         for i in range(n):
             if mx[i] < 8:
                 v = (Pm[i] & mj).bit_count()
@@ -466,7 +698,16 @@ def pick150(night, pile, rng, want=150):
     """the mini-MAX set by RULES['pick']"""
     pk = night.R['pick']
     if pk == 'random': return draw(pile, rng, want)
-    return spread(night, pile, rng, want, twin=night.twin if pk == 'twin' else None)
+    tw = night.twin if pk == 'twin' else None
+    if night.R0.get('sw_low_pick') and night.LOWM and len(pile) > want:       # switch 14: the 150 are spread among the pile lineups that pass the low rule
+        keep = [not night.low_fails(lu) for lu in pile]; ok = sum(keep); night.low_pick_log = dict(pile=len(pile), fail=len(pile) - ok, entries=want, applied=bool(want <= ok < len(pile)))
+        if night.low_pick_log['applied']: pile = [lu for lu, k in zip(pile, keep) if k]; tw = [t for t, k in zip(tw, keep) if k] if tw is not None else None
+    if night.R0.get('sw_bench_hold') and night.BENCHM and len(pile) > want:   # switch 15: the 150 hold bench-heavy lineups in no larger a share than the pile does
+        flag = [night.bench_fails(lu) for lu in pile]; nb = sum(flag); quota = int(round(want * nb / float(len(pile))))
+        night.bench_log = dict(pile=len(pile), such_lineups=nb, share=nb / float(len(pile)), entries=want, most_allowed=quota, in_the_set=None, applied=bool(nb))
+        if nb:
+            out = spread(night, pile, rng, want, twin=tw, flag=flag, quota=quota); night.bench_log['in_the_set'] = sum(1 for lu in out if night.bench_fails(lu)); return out
+    return spread(night, pile, rng, want, twin=tw)
 def contest_seed(seed, j): return seed * 100 + j        # j = the contest's place in the DraftKings entries file, from 1
 def build(night, contests, seed, pile=None):
     """contests = [(name, entries)] in the order of the entries file -> {name: [lineup]}: over 20 entries = the spread; 20 or fewer = no spread.
@@ -496,6 +737,43 @@ def outs_pass(night, lu, pj, out, tip, s):
             if b in lu or night.SAL[b] > room: continue
             if fits(tuple(sorted(rest + [night.PM[b]]))): lu[lu.index(a)] = b; log.append((a, b)); break
     return tuple(lu), log
+def depth_note(night):
+    """one line for the notes: what depth was used tonight and why"""
+    L = night.depth_log; R = night.R; R0 = night.R0; d0 = R0['depth']; fp = L['file_players']; mp = R['min_pile']
+    if R['max_beyond'] is None: return f"DEPTH: no depth rule tonight (the file uses {fp} players)"
+    if not R0['sw_none_beyond']: return f"DEPTH: {R['max_beyond']} player beyond the {d0} most-used allowed (switch 4 is off; the file uses {fp} players)"
+    if L['stepped']:
+        return (f"DEPTH: no player beyond the {L['depth']} most-used tonight. The file uses {fp} players; no player beyond the {d0} would leave {L['lineups_at_depth']} lineups, under {mp}, "
+                f"so the {L['depth']} is tried before one deep player is allowed, and it leaves {L['lineups_at_step']} (switch 12)")
+    if L['allowed']:
+        tried = (f" and no player beyond the {L['step_tried']} would leave {L['lineups_at_step']}, both under {mp}" if L['step_tried'] else f", under {mp}" + ('' if R0.get('sw_depth_step') else ' (switch 12 is off)'))
+        return f"DEPTH: one player beyond the {d0} most-used allowed tonight. The file uses {fp} players; no player beyond the {d0} would leave {L['lineups_at_depth']} lineups{tried}"
+    if L['players_beyond'] == 0: return f"DEPTH: the {d0} rule removes nobody tonight: the file uses {fp} players, none beyond the {d0} most-used"
+    return f"DEPTH: no player beyond the {d0} most-used tonight. The file uses {fp} players, so {L['players_beyond']} of them are out of every lineup; that leaves {L['lineups_at_depth']} lineups before the cuts"
+def low_note(night):
+    """one line for the notes: which players were counted as low tonight, and what the rule did"""
+    L = night.low_log; R = night.R; R0 = night.R0; w = low_words(R); k = R.get('low_allowed'); mp = R['min_pile']; pk = night.low_pick_log
+    if not R0.get('sw_low_minutes') and not R0.get('sw_low_pick'): return 'LOW MINUTES: switches 13 and 14 are off'
+    if not L['column_in_the_file']: return f"LOW MINUTES: the projections file has no {L['column']} column tonight, so nobody is counted and nothing changes"
+    who = ', '.join(f"{n} ({v:.1f})" for n, v in L['list_players_counted']) or 'nobody'; head = f"LOW MINUTES: {len(L['list_players_counted'])} list {w}: {who}. "
+    if R0.get('sw_low_minutes'):
+        if L['applied']: return head + f"No lineup may hold more than {k} of them: {L['passing_fail']} of the {L['passing_before']} passing lineups held more and are out, which leaves {L['lineups_left']} lineups before the cuts (switch 13)"
+        if not night.LOWM: return head + 'Nothing changes (switch 13)'
+        return head + f"NOT APPLIED tonight: no more than {k} of them in a lineup would leave {L['lineups_left']} lineups, under {mp}, so the night is built without the rule (switch 13)"
+    if pk is None: return head + f"Switch 13 is off; at the pick (switch 14) nothing changed (the pile has no more lineups than the mini-MAX has entries, or no contest was spread)"
+    if pk['applied']: return head + f"Switch 13 is off; at the pick (switch 14) the mini-MAX's {pk['entries']} are spread among the {pk['pile'] - pk['fail']} pile lineups that hold no more than {k} of them ({pk['fail']} of the pile's {pk['pile']} hold more)"
+    return head + (f"Switch 13 is off; at the pick (switch 14) NOT APPLIED: only {pk['pile'] - pk['fail']} pile lineups hold no more than {k} of them, under the {pk['entries']} entries" if pk['fail'] else "Switch 13 is off; at the pick (switch 14) nothing changes: every pile lineup already passes")
+def bench_note(night):
+    """one line for the notes: the players the file marks as not starting tonight, and what the hold did at the pick"""
+    R = night.R; R0 = night.R0; k = R.get('bench_allowed', 1); L = night.bench_log
+    if not R0.get('sw_bench_hold'): return 'BENCH HOLD: switch 15 is off'
+    if all(v is None for v in night.START): return 'BENCH HOLD: the projections file has no Starting column tonight, so nothing is held and nothing changes (switch 15)'
+    on = sorted((i for i in night.allowed if (night.BENCHM >> i) & 1), key=lambda i: (night.FR[i], night.NAME[i])); who = ', '.join(night.NAME[i] for i in on) or 'nobody'
+    head = f"BENCH HOLD: {len(on)} list players the file marks as not starting: {who}. "
+    if L is None: return head + 'Nothing changed at the pick (the pile has no more lineups than the mini-MAX has entries, or no contest was spread) (switch 15)'
+    if not L['applied']: return head + f"No pile lineup holds more than {k} of them, so nothing changes (switch 15)"
+    return head + (f"{L['such_lineups']} of the pile's {L['pile']} lineups hold more than {k} of them ({100.0 * L['share']:.0f}%); the mini-MAX's {L['entries']} may hold no more than {L['most_allowed']} such lineups, "
+                   f"the pile's own share, and hold {L['in_the_set']} (switch 15)")
 def next_tip(tips, t):
     """the first tip time after minute t (None if every game has tipped)"""
     later = sorted({v for v in tips if v is not None and v > t}); return later[0] if later else None

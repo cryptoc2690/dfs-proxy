@@ -1,7 +1,7 @@
 """Build the stack from a night's files, before lock.  Nothing is typed.
 
   python3 stack.py --proj <Stokastic projections.csv> --lineups <Stokastic lineup file.csv> --dk <DraftKings entries file.csv> [more DK files] --out <folder> [--seed N]
-                   [--regulars-out <regulars_out.csv>] [--record <player_record.csv>]
+                   [--regulars-out <regulars_out.csv>] [--record <player_record.csv>] [--linestar <LineStar projections.csv>]
 
 --regulars-out is the one input the three files do not hold: a csv with the columns team, regulars_out (how many of the team's regulars are out
 tonight; teams left out count as 0).  Only the last-man switch reads it.  Left out, the last man is never found and that switch does nothing.
@@ -9,12 +9,20 @@ The tool has the box scores before lock; README.md gives the definition the coun
 answer to match.
 --record is the same kind of input for the star-alone switch: a csv with the columns player, games, dk_avg, dk_per_minute (this season, games he
 played, before tonight).  Left out, that switch does nothing.
+--linestar is LineStar's projections file (the columns Name, ProjOwn, Salary and Consistency are read).  Only the two LineStar cuts read it (switch 8,
+ON; switch 9, OFF).  Left out, missing, late or unreadable: those cuts are not made, the build is the fifth handover's build, and counts.json and the
+notes say so.  It never stops the build.
 
 Writes into <folder>:
   lineups.csv   every entry: contest, pick number, the eight players (seat order), salary, how it was picked
   upload.csv    the DraftKings upload (Entry ID, Contest Name, Contest ID, Entry Fee, PG ... UTIL as 'Name (ID)')
-  counts.json   the counts along the way: players, the list, the core, lineups left after each condition, after chop 4, each contest's seed
-  list.csv      every file player: place on the most-used list, lineups, projected ownership, price, on the list or not
+  counts.json   the counts along the way: players, the list, the core, tonight's depth (depth_tonight), lineups left after each condition, after chop 4,
+                each contest's seed; its notes say in one line what depth was used tonight and why (DEPTH: ...) and in one line which players were
+                counted as low tonight and what the rule did (LOW MINUTES: ...; the same facts are in low_minutes_tonight) and in one line which
+                list players the file marks as not starting and what the hold did at the pick (BENCH HOLD: ...; bench_hold_tonight)
+  list.csv      every file player: place on the most-used list, lineups, projected ownership, price, on the list or not (the column beyond_40 marks the
+                players beyond TONIGHT'S depth: the 45 most-used on a night switch 12 steps, the 40 on every other night; projected_minutes is
+                Stokastic's Mins, counted_low marks the players switches 13 and 14 count tonight and not_starting the players switch 15 counts)
   steps.csv     every lineup of the file: what happened to it (the first condition it fails, or the pile lineups that come from it)
   pile.csv      the pile after chop 4, in order
 The method is stack_lib.py; this file only reads the paths and writes the results."""
@@ -58,8 +66,8 @@ def read_record(path):
     if not path: return {}
     fl = lambda x: float(x) if str(x).strip() not in ('', 'None') else None
     return {r['player'].strip(): (int(float(r['games'] or 0)), fl(r['dk_avg']), fl(r['dk_per_minute'])) for r in csv.DictReader(open(path, encoding='utf-8-sig', newline='')) if (r.get('player') or '').strip()}
-def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record=None):
-    os.makedirs(out, exist_ok=True); N = SL.Night(proj, lineups, rules=rules, regulars_out=regulars_out, record=record); ents, ids, tip, team_tip, dkpos, day = read_dk(dk); seed = day if seed is None else seed; fill, skip, by = contests_of(ents); pt = player_tips(N, tip, team_tip)
+def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record=None, linestar=None):
+    os.makedirs(out, exist_ok=True); N = SL.Night(proj, lineups, rules=rules, regulars_out=regulars_out, record=record, linestar=SL.read_linestar(linestar)); ents, ids, tip, team_tip, dkpos, day = read_dk(dk); seed = day if seed is None else seed; fill, skip, by = contests_of(ents); pt = player_tips(N, tip, team_tip)
     # the pile, and what happened to every file lineup
     pile = N.pile(); twin = list(N.twin); from_ = {}; nochop, same = N.no_chop, N.same
     for k, t in enumerate(twin, 1): from_.setdefault(t, []).append(k)
@@ -81,6 +89,12 @@ def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record
     notes = [f'not filled (not the mini-MAX or a 20-entry contest): {nm} ({n} entries)' for nm, cid, n, kd in skip]
     matched = [dict(lineup_file_writes=n, projections_file_writes=N.P[N.name_rule[SL.key(n)]]['name'], how=N.name_how.get(SL.key(n)), lineups_kept=c) for n, c in sorted(N.rule_rows.items())]
     for m in matched: notes.append(f"name matched: the lineup file writes {m['lineup_file_writes']}, the projections file {m['projections_file_writes']} (by {m['how']}); {m['lineups_kept']} lineups kept")
+    if N.ls_asked and N.ls_note != 'read': notes.append('LINESTAR: ' + N.ls_note)
+    pn = lambda ks: ' + '.join(f"{N.P[k]['name']} ({N.OWN[N.ix[k]]:.0f}%)" for k in ks); cn = lambda ks: ' + '.join(N.P[k]['name'] for k in ks)
+    if N.chalk: notes.append(f"CORE MOVED: Stokastic projects {pn(N.chalk)} owned, at or over the {N.chalk_line:g}% line, so every lineup must hold {cn(N.core_keys)} (the core was {cn(N.core_no_chalk)})")
+    if N.chalk_not_moved: notes.append(f"CORE NOT MOVED: {pn(N.chalk_not_moved[0])} is at or over the {N.chalk_line:g}% line, but a core of {cn(N.chalk_not_moved[1])} would leave fewer than {N.R['min_pile']} lineups, so the core stays {cn(N.core_keys)}")
+    if N.chalk_small_off: notes.append(f"CORE NOT MOVED: {pn(N.chalk_small_off)} is at or over the {N.chalk_line:g}% line, but tonight is a {N.games}-game slate and the small-slate switch (11) is off, so the core stays {cn(N.core_keys)}")
+    notes.append(SL.depth_note(N)); notes.append(SL.low_note(N)); notes.append(SL.bench_note(N))
     for n, c in sorted(N.not_found.items()): notes.append(f"NAME NOT FOUND: {n} is in {c} lineups of the file and no projections player matches ({N.name_why.get(SL.key(n)) or 'the name match is off'}): those lineups are dropped")
     with open(os.path.join(out, 'upload.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['Entry ID', 'Contest Name', 'Contest ID', 'Entry Fee'] + SL.SEATS)
@@ -92,29 +106,32 @@ def run(proj, lineups, dk, out, seed=None, rules=None, regulars_out=None, record
                 w.writerow(list(e) + [ids[SL.dk_key(N, N.keys[i], ids)] for i in st])
             if len(L) < len(es): notes.append(f'{nm}: {len(es) - len(L)} entries NOT filled (the pile has {len(pile)} lineups)')
     with open(os.path.join(out, 'list.csv'), 'w', newline='') as f:
-        w = csv.writer(f); w.writerow(['place', 'player', 'file_lineups', 'projected_owned', 'price', 'on_the_list', 'core', 'under_5', 'beyond_40', '9000_player'])
+        w = csv.writer(f); w.writerow(['place', 'player', 'file_lineups', 'projected_owned', 'price', 'on_the_list', 'core', 'under_5', 'beyond_40', '9000_player', 'projected_minutes', 'counted_low', 'not_starting'])
         for k in N.used:
             i = N.ix.get(k)
-            if i is None: w.writerow([N.place[k], N.P[k]['name'], N.count[k], N.P[k]['own'], N.P[k]['sal'], 'no (no price or seat in the projections file)', '', '', '', '']); continue
-            w.writerow([N.FR[i], N.NAME[i], N.count[k], N.OWN[i], N.SAL[i], 'yes' if (N.ALLOWM >> i) & 1 else 'no', 'core' if (N.COREM >> i) & 1 else '', 'yes' if N.U5[i] else '', 'yes' if N.B40[i] else '', 'yes' if N.STAR[i] else ''])
+            if i is None: w.writerow([N.place[k], N.P[k]['name'], N.count[k], N.P[k]['own'], N.P[k]['sal'], 'no (no price or seat in the projections file)', '', '', '', '', '', '', '']); continue
+            w.writerow([N.FR[i], N.NAME[i], N.count[k], N.OWN[i], N.SAL[i], 'yes' if (N.ALLOWM >> i) & 1 else 'no', 'core' if (N.COREM >> i) & 1 else '', 'yes' if N.U5[i] else '', 'yes' if N.B40[i] else '', 'yes' if N.STAR[i] else '', '' if N.MINS[i] is None else N.MINS[i], 'yes' if (N.LOWM >> i) & 1 else '', 'yes' if (N.BENCHM >> i) & 1 else ''])
     with open(os.path.join(out, 'steps.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['file_lineup', 'players', 'what_happened', 'after_chop_4'])
         for r, lu, what, ch in steps: w.writerow([r, ' | '.join(N.names(lu)), what, ch])
     with open(os.path.join(out, 'pile.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['pile_lineup', 'players', 'salary'])
         for i, lu in enumerate(pile, 1): w.writerow([i, ' | '.join(N.names(lu)), N.salary(lu)])
-    C = dict(files=dict(projections=os.path.basename(proj), lineups=os.path.basename(lineups), draftkings=[os.path.basename(p) for p in dk]), seed=seed, rules=N.R, players_in_projections=len(N.P), players_with_price_and_seat=len(N.keys), file_players=len(N.used), on_the_list=len(N.allowed),
+    C = dict(files=dict(projections=os.path.basename(proj), lineups=os.path.basename(lineups), draftkings=[os.path.basename(p) for p in dk], linestar=(os.path.basename(linestar) if linestar else None)), seed=seed, rules=N.R, players_in_projections=len(N.P), players_with_price_and_seat=len(N.keys), file_players=len(N.used), on_the_list=len(N.allowed),
              core=[N.P[k]['name'] for k in N.core_keys], core_together_in=N.core_together, lineup_rows_skipped_for_a_name=N.skipped, names_matched=matched, names_not_found=dict(N.not_found),
              other_spellings_in_the_lineup_file={N.P[k]['name']: v for k, v in sorted(N.spelled.items())}, games=N.games, small_slate_settings_applied=(N.R0.get('small') if N.small else None), steps=N.steps,
-             switches={k: bool(N.R0[k]) for k in SL.SWITCHES}, file_core=[N.P[k]['name'] for k in N.file_core], core_players_boosted=[N.P[k]['name'] for k in N.boosted], last_man=(N.NAME[N.last_man] if N.last_man is not None else None), teams_with_regulars_out={t: n for t, n in sorted(N.regulars_out.items()) if n},
+             switches={k: bool(N.R0[k]) for k in SL.SWITCHES}, file_core=[N.P[k]['name'] for k in N.file_core], core_players_boosted=[N.P[k]['name'] for k in N.boosted], core_moved_off=[N.P[k]['name'] for k in N.chalk], core_before_the_move=[N.P[k]['name'] for k in N.core_no_chalk], chalk_line=N.chalk_line, core_not_moved_small_slate=[N.P[k]['name'] for k in N.chalk_small_off], last_man=(N.NAME[N.last_man] if N.last_man is not None else None), teams_with_regulars_out={t: n for t, n in sorted(N.regulars_out.items()) if n},
              chop_decision=dict(read_on='the second handover build (every switch off)', most_removed_there=(N.plain().NAME[N.plain().most_removed()] if N.plain().most_removed() is not None else None),
                                 his_projected_owned=(N.plain().OWN[N.plain().most_removed()] if N.plain().most_removed() is not None else None), chop_tonight=not N.chop_off()),
-             pile_before_cuts=N.pile_before_cuts, cuts=[list(c) for c in N.cuts], switches_not_applied_tonight=[list(x) for x in N.not_applied], passing=len(N.passing), pile_parts=[list(x) for x in N.parts], most_removed=(N.NAME[N.most_removed()] if N.most_removed() is not None else None), no_change_fits=nochop, same_eight_as_an_earlier_one=same, pile=len(pile), contests=meta, notes=notes)
+             linestar=dict(file=(os.path.basename(linestar) if linestar else None), rows=N.ls_rows, players_matched=len(N.ls), matched_another_way={k: list(v) for k, v in sorted(N.ls_how.items())}, names_not_found=len(N.ls_missing),
+                           file_players_not_listed=[N.NAME[i] for i in range(len(N.keys)) if N.FR[i] < 9999 and not N.HAS[i]] if N.ls else [], switches_asked=[k[3:] for k in N.ls_asked], switches_read_tonight=[k[3:] for k in N.ls_on], note=N.ls_note),
+             depth_tonight=N.depth_log, low_minutes_tonight=dict(N.low_log, at_the_pick=N.low_pick_log), bench_hold_tonight=dict(switch_on=bool(N.R0.get('sw_bench_hold')), allowed=N.R.get('bench_allowed'), column_in_the_file=any(v is not None for v in N.START), list_players_not_starting=[N.NAME[i] for i in sorted((i for i in N.allowed if (N.BENCHM >> i) & 1), key=lambda i: (N.FR[i], N.NAME[i]))], at_the_pick=N.bench_log), pile_before_cuts=N.pile_before_cuts, cuts=[list(c) for c in N.cuts], switches_not_applied_tonight=[list(x) for x in N.not_applied], passing=len(N.passing), pile_parts=[list(x) for x in N.parts], most_removed=(N.NAME[N.most_removed()] if N.most_removed() is not None else None), no_change_fits=nochop, same_eight_as_an_earlier_one=same, pile=len(pile), contests=meta, notes=notes)
     json.dump(C, open(os.path.join(out, 'counts.json'), 'w'), indent=1); return N, pile, sets, C
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--proj', required=True); ap.add_argument('--lineups', required=True); ap.add_argument('--dk', required=True, nargs='+'); ap.add_argument('--out', required=True); ap.add_argument('--seed', type=int, default=None); ap.add_argument('--regulars-out', default=None); ap.add_argument('--record', default=None)
-    a = ap.parse_args(); N, pile, sets, C = run(a.proj, a.lineups, a.dk, a.out, a.seed, regulars_out=read_regulars(a.regulars_out), record=read_record(a.record))
+    ap = argparse.ArgumentParser(); ap.add_argument('--proj', required=True); ap.add_argument('--lineups', required=True); ap.add_argument('--dk', required=True, nargs='+'); ap.add_argument('--out', required=True); ap.add_argument('--seed', type=int, default=None); ap.add_argument('--regulars-out', default=None); ap.add_argument('--record', default=None); ap.add_argument('--linestar', default=None)
+    a = ap.parse_args(); N, pile, sets, C = run(a.proj, a.lineups, a.dk, a.out, a.seed, regulars_out=read_regulars(a.regulars_out), record=read_record(a.record), linestar=a.linestar)
     print('switches on:', ', '.join(k[3:] for k, v in C['switches'].items() if v) or 'none', '| last man:', C['last_man'] or 'none tonight', '| chop tonight:', C['chop_decision']['chop_tonight'], '| core:', ' + '.join(C['core']), ('(the file has ' + ' + '.join(C['file_core']) + ')') if C['core'] != C['file_core'] else '')
+    ls = C['linestar']; print('LineStar:', (f"{ls['file']}, {ls['players_matched']} of {ls['rows']} rows matched" if ls['file'] else 'no file'), '| LineStar switches on:', ', '.join(ls['switches_asked']) or 'none', ('| ' + ls['note']) if ls['switches_asked'] and ls['note'] != 'read' else '', '| cuts:', [c[:3] for c in C['cuts']])
     print('list', C['on_the_list'], 'players | core', ' + '.join(C['core']), '| passing', C['passing'], '| pile', C['pile'])
     for m in C['contests']: print(f"  {m['contest']}: {m['filled']} of {m['entries']} entries, {m['kind']}, seed {m['seed']}")
     for n in C['notes']: print('  NOTE:', n)
