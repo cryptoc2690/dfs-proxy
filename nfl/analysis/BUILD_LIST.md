@@ -66,7 +66,7 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
   - **The draw (owner's call):** random 150 in fixed shares by QB = top 50 8.7% of sets, a losing season 44%. The live pick = top 50 6.5%, no 1st or top 5 in 1,440 sets, 14 more cashes a slate, a losing season 17%. Two contests of one kind: two separate draws. A 20: its own draw, or the 20 highest projected if a floor is wanted; not the live pick's quotas scaled to 20.
   - **The open seat:** 36% of real top-50 lineups were wholly inside the pool; one open seat reaches 79%. The builder's steadiness comes from it. Second source only if the aim is fewer slates with nothing (shadow S79).
   - **2025 check (ten slates, stand-ins for pool and projected ownership):** the live draw's kind about level with the field (1.0-1.4x, middle week 0.65-0.88x); the list 1.37x on the field and no lift on made piles; the game cut 0.97x. Nothing from 2026 is confirmed there.
-  - **Data chat needs:** Stokastic 2025 projections files as downloaded before lock, weeks 6-10 first, then 1-5; then the 2025 lineups files; then contest files for weeks 11-18; and every 2026 slate from 12-06.
+  - **More data:** the 2025 projections and lineups files are not available (12-05), so 2025 stays in stand-in form and is an upper reading, not a clean check. The only clean test is new slates: send standings, the build log and `typed.json` for every main slate from 12-06 on (shadows S74-S81).
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
