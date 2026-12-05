@@ -44,6 +44,7 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
   - Lean only (shadow S61): blocks of 15 lineups anchored on each of ten players, the rest as drawn.
   - For a builder, later (the report's own list): count pairs, not players; WR/TE candidate with his own QB, RB as a one-off; never filter the other seats to a list; keep the most popular expensive player out of part of each candidate's lineups; a way in for an untyped lead back in the file's 40.
   - Data chat is missing: weather, inactives (defence), DK player lists for 9-13 to 10-4, 20-max standings 9-13 to 10-4, and every slate from 12-06 on.
+- **The winners' pile (in progress).** Prompt: `NFL_Winners_Pile_Prompt_12-05.md`. The aim is not to name the winner but to get the pile we pick from dense with top-50 lineups: a funnel of steps (pairs of could-be-breakers, the sinker hedge, WR/TE with their own QB, the game cut, a star), each judged by pile removed against winners removed, then a pick that spreads the 150 over pairs. No report yet.
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
