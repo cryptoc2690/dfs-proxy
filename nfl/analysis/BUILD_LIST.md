@@ -17,6 +17,20 @@ The live tool is unchanged since commit 6dcbc43 (11-24): the Stage 3 build, smal
 
 Items 1–3 together are "the Sunday build" (a top 50 in 66% of seasons against 50%; held out about level with today's build).
 
+## Showdown: items with a report behind them
+
+From the Showdown Ground Truths report (12-04; 34 games, 77 contests).
+
+| # | Item | Numbers | Status |
+|---|---|---|---|
+| S1 | **Captain cap from 28% to 15%.** `CAPTAIN_CAP = 0.28` becomes `0.15` in the showdown engine. One captain then holds at most 11 of our 75, 22 of the 150. Nothing else moves. | Backtest 150-max +42% against +28%; all three contests +81% against +56%. About 3 points of return outside two games. Cashes about 25% less shared. The lineups it removes returned -27% in the real entries. A lean. | Handover exists: `checkin-scripts/sdgt/handover/` (README, `cap_rule.py`, `check.py`, `expected/` for 12-3, 11-30, 11-23, 10-22). Not sent to the tool chat yet. |
+
+Showdown shadows (logged by the data chat, not built; decided at 10 new games): the five lottery tickets off (a small drag, -48% live on 105 entries); cap at 10%; cutting lineups with any of six low-projection facts (21% of real entries, -40% against +11%); Stokastic's 150 alone in the 150-max; lineups 21-40 in both 20-maxes; high-total games (47.5+), where the build is at the field's return.
+
+What the report says stays: the ranking, the kicker/DST game read, the shape mix, the 75/75 split, the 20-max blocks (lineups 1-20 and 21-40), fees.
+
+Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV@CLE mini-MAX, 11-5 mini-MAX.
+
 ## Found in the tool, not tested as changes
 
 - The most-used player goes past the 55% cap in 74% of sets, because the select's second pass allows 65% (97 of 150 on 11-22 and 11-29).
@@ -25,7 +39,6 @@ Items 1–3 together are "the Sunday build" (a top 50 in 66% of seasons against 
 ## Open questions being worked (no build until answered)
 
 - **Breakers.** The first breaker is in 87% of the top 50, rarely the QB, 27 of 28 in the pool, and held in 8% or less of the real 150 on 8 of 12 slates. Prompt: `NFL_Breakers_Ground_Truth_Prompt_12-04.md` (short list, depth, blocks).
-- **Showdown from the ground up.** Prompt: `NFL_Showdown_Ground_Truths_Prompt_12-04.md`. No report yet.
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
