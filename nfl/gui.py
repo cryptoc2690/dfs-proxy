@@ -143,7 +143,7 @@ INDEX_HTML = r"""<!doctype html>
   <div class="fslot req" id="s_proj"><b>1 · Stokastic projections</b>
     <span class="fstate">required — drop or click</span></div>
   <div class="fslot req" id="s_field"><b>2 · Stokastic lineups</b>
-    <span class="fstate">showdown: the field · main: the QB+3 share — drop or click</span></div>
+    <span class="fstate">showdown: the field · main: the list's 40 most used — drop or click</span></div>
   <div class="fslot req" id="s_dk"><b>3 · DK entries export</b>
     <span class="fstate">needed to upload — drop or click</span></div>
   <div class="fslot" id="s_ls"><b>4 · LineStar <span style="opacity:.6">(main: game totals)</span></b>
@@ -158,22 +158,27 @@ INDEX_HTML = r"""<!doctype html>
     <div id="contestlist"></div>
     <div class="picknote">Untick a contest you built by hand: it stays out of the
       upload file, so DK keeps it as entered. The lineup count is the biggest ticked
-      contest. On a main slate each 20-max gets its own 20-lineup build (a different
-      seed per contest); on showdown each 20-max takes the next 20 of the ranking.</div>
+      contest. On a main slate every contest gets its own draw; on showdown each 20-max takes the next 20 of the ranking.</div>
   </div>
   <div class="setgrid">
     <div class="cl-only">
       <label style="font-weight:normal;margin-top:0"><input id="oldbuild" type="checkbox"
         style="width:auto"> Use the OLD main-slate build (fallback)</label>
-      <div class="hint newcl">Main slate runs the Stage 3 build: QB+1/QB+2 (55% QB+2),
-        bring-back ~60%, never the QB's RB, the defense picked right after the stack, 55% cap, 15 QBs by projection², every
-        lineup inside the winners' ranges (ownership sum within −26.5/+36.9 of the
-        field's expected sum for the slate, ≤3 under 5%, ≤1 under 2%, ≤$400 left,
-        QB game total 41.5+ from LineStar), picked by
-        projected points. No Stokastic half, no cores, no add-ons. <b>QB+3</b> is
-        allowed at the share in Stokastic's lineups file that day (drop it in
-        slot 2; without it QB+3 stays off). <b>On a 3- or 4-game slate</b> every
-        lineup leaves $500–1,500 instead of at most $400.</div>
+      <label style="font-weight:normal;margin-top:4px"><input id="prevbuild" type="checkbox"
+        style="width:auto"> Previous build (Nov 24: picks by projected points)</label>
+      <div class="hint newcl"><b>Main slate (5+ games) runs the pile build (Dec 5).</b>
+        The same draw as before (QB+1/QB+2, a QB+3 draw, bring-back ~60%, never the
+        QB's RB, the defense right after the stack, 15 QBs by projection², ≤$400 left,
+        QB game total 41.5+ from LineStar), repeated until 100,000 lineups pass the
+        eight-step list: QB from one of the top five games · a $7,500+ player · no lone
+        catcher · no QB with his RB · two could-be-breakers (your pool × the 40 most
+        used players in Stokastic's lineups file) · at most three under 5% · at most
+        one of the three most owned at $7,500+ · a could-be-breaker WR/TE in the QB's
+        game. <b>The 150 is a random draw</b> from that pile in fixed shares by QB;
+        each 20-max is the highest projected of its own 8,000. Every contest gets its
+        own draw. <b>Needs Stokastic's lineups file in slot 2.</b> Typed caps and
+        minimums are not applied. <b>A 3- or 4-game slate</b> runs the Nov 24 build
+        (every lineup leaves $500–1,500).</div>
     </div>
     <div class="oldset">
       <label>Lineups <span class="muted">— blank = read from the DK file</span></label>
@@ -341,8 +346,8 @@ INDEX_HTML = r"""<!doctype html>
       actual scores in it — score your logged entries against them.</span>
   </div>
   <div id="welcome">
-    <p><b>Main slate:</b> drop 1 (Stokastic projections), 2 (Stokastic lineups,
-      for the QB+3 share), 3 (your DK entries export, downloaded before lock)
+    <p><b>Main slate:</b> drop 1 (Stokastic projections), 2 (Stokastic lineups:
+      the build needs it), 3 (your DK entries export, downloaded before lock)
       and 4 (LineStar pre-game, for the game totals). Type your pool, any late scratches and caps in Settings, tick the
       contests, press build.</p>
     <p><b>Showdown:</b> drop 1, 2 (Stokastic lineups — pull it in the same minute
@@ -701,6 +706,7 @@ $('#go').addEventListener('click', async () => {
           contests: pickedContests(),
           remove: $('#remove').value, floorPlayers: $('#floors').value,
           oldBuild: $('#oldbuild').checked,
+          prevBuild: $('#prevbuild').checked,
           // Deliberately NOT sending the format. The server works it out from
           // the files and says which signal it used; the page's own guess only
           // decides which settings to show.

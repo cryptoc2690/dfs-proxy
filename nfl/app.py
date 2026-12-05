@@ -40,6 +40,7 @@ import csv
 import io
 import json
 import os
+import random
 import re
 import sys
 import webbrowser
@@ -1281,10 +1282,34 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
             ls = {}
         vegas = lrep.get("teams") or None
     P, obj, tmap = NB.player_table(players, ls)
+    # The pile build (Dec 5): main slates of 5+ games. Smaller slates and the
+    # "previous build" tick box stay on the Nov 24 build.
+    pile_mode = bool(NB.PILE_BUILD and n_games >= NB.PILE_MIN_GAMES
+                     and not o.get("prevBuild"))
+    file_lus9 = []
+    if pile_mode:
+        file_lus9 = _file_lineups(field_text)
+        if not file_lus9:
+            return {"error": "This build needs Stokastic's lineups file in slot 2: "
+                             "the list reads the file's 40 most used players from "
+                             "it. Drop the classic lineups export for this slate, "
+                             "or tick \"Previous build (Nov 24)\" in Settings.",
+                    "notes": notes}
+        on9 = sum(1 for t in file_lus9 if all(x in P for x in t))
+        if on9 < 0.5 * len(file_lus9):
+            return {"error": f"The Stokastic lineups file in slot 2 does not look "
+                             f"like this slate (only {on9:,} of {len(file_lus9):,} "
+                             f"lineups use players in the projections). Drop the "
+                             f"lineups export for this slate.", "notes": notes}
+    elif NB.PILE_BUILD and not o.get("prevBuild"):
+        say("info", f"{n_games}-game slate: the Dec 5 pile build was measured on "
+                    f"main slates only, so this is the Nov 24 build.")
     # QB+3 at the field's share (Nov 24): read from Stokastic's lineups file.
     qb3 = 0.0
     qb3_off = "turned off"
-    if small_slate or NB.QB3_SHARE_MAIN:
+    if pile_mode:
+        qb3_off = "not used by the pile build"
+    elif small_slate or NB.QB3_SHARE_MAIN:
         file_lus = _file_lineups(field_text)
         on_slate_lus = [t for t in file_lus if all(x in P for x in t)]
         qb3_off = ("no Stokastic lineups file" if not file_lus
@@ -1348,9 +1373,86 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
 
     seed = _i(o.get("seed"), 0)
     plan = []                         # (label, n, nqb, seed, contests)
-    if big:
+    pile = None
+    if pile_mode:
+        if pcaps or floors:
+            say("warn", "Typed caps and minimum lines are NOT applied by this build: "
+                        "the 150 is a random draw from the pile, with no pass to "
+                        "hold them in. Scratches still work.")
+            pcaps, floors = {}, {}
+        # The pile once (the draw as drawn, then the eight-step list), then one
+        # draw a contest. Unedited from the handover: README "Dec 5".
+        quota_p = NB.qb_quotas(P, elig, NB.PILE_QUOTA_N, NB.NQB_BIG, NB.ALPHA,
+                               vt_range=R["vt"])
+        if not quota_p:
+            return {"error": "No QB is eligible: check the pool has QBs and their "
+                             "game totals are 41.5 or more.", "notes": notes}
+        L = NB.list_setup(P, pool, file_lus9)
+        order, pile_qb, draws = NB.build_pile(P, elig, quota_p, {"left": R["left"]},
+                                              L, seed)
+        if not order:
+            return {"error": "The list left no lineups. Check the pool covers every "
+                             "position, has QBs from the top games with their pass "
+                             "catchers, and that the lineups file is this slate's.",
+                    "notes": notes}
+        score_p = {k: sum(P[x]["proj"] for x in k) for k in order}
+        thrown = collections.Counter()
+        for d in draws:
+            thrown.update(d["thrown"])
+        off_q = [q for q in quota_p if not (L["ngames"] <= NB.GAMES_FIRST
+                                             or L["qgame"].get(q, 99) <= NB.GAMES_FIRST)]
+        pile = {"order": order, "score": score_p, "quota": quota_p, "L": L,
+                "draws": draws, "picks": {}, "seeds": {},
+                "tries": sum(d["tries"] for d in draws)}
+        if len(order) < NB.PILE_TARGET:
+            say("warn", f"The list left {len(order):,} lineups after {len(draws)} "
+                        f"draws, under the {NB.PILE_TARGET:,} the build was measured "
+                        f"with. A thin pool or a small slate does this.")
+        j = k = 0
+        nb_, ns_ = len(big), len(small)
+        for c in contests:
+            m = len(c[2])
+            if m > NB.SMALL_SET:
+                lab = "150" if nb_ == 1 else f"150 #{j + 1}"
+                sd_ = f"{seed}|150|{j}"
+                pile["picks"][lab] = NB.pick_fixed_shares(order, m, random.Random(sd_))
+                j += 1
+            else:
+                lab = "20-max" if ns_ == 1 else f"20-max {k + 1}"
+                sd_ = f"{seed}|20|{k}"
+                pile["picks"][lab] = NB.pick_highest(order, score_p, m, random.Random(sd_))
+                k += 1
+            pile["seeds"][lab] = sd_
+            plan.append((lab, m, NB.NQB_BIG, sd_, [c]))
+        if not plan:
+            n_req = max(1, _i(o.get("n"), 150)) if str(o.get("n") or "").strip().lower() \
+                not in ("", "auto") else 150
+            if n_req > NB.SMALL_SET:
+                lab, sd_ = "150", f"{seed}|150|0"
+                pile["picks"][lab] = NB.pick_fixed_shares(order, n_req, random.Random(sd_))
+            else:
+                lab, sd_ = "20-max", f"{seed}|20|0"
+                pile["picks"][lab] = NB.pick_highest(order, score_p, n_req,
+                                                     random.Random(sd_))
+            pile["seeds"][lab] = sd_
+            plan.append((lab, n_req, NB.NQB_BIG, sd_, []))
+        nm_ = lambda x: obj[x].name.strip()
+        say("info", f"Pile: {len(draws)} draws, the eight-step list left "
+                    f"{len(order):,} lineups. Top games: "
+                    + ", ".join(f"{g[0]}/{g[1]}" for g, _v, r in L["G"]
+                                if r <= NB.GAMES_FIRST)
+                    + (". QBs taken out by the game cut: "
+                       + ", ".join(nm_(q) for q in sorted(off_q)) if off_q else "")
+                    + f". Could-be-breakers: {len(L['A'])}. Most owned at "
+                    f"${NB.STAR_PRICE:,}+ (at most one a lineup): "
+                    + ", ".join(nm_(x) for x in L["exp_order"]) + ".")
+        if len(L["A"]) < 15:
+            say("warn", f"Only {len(L['A'])} could-be-breakers (pool players among "
+                        f"the file's 40 most used). The list needs two in every "
+                        f"lineup, so check the pool and the lineups file.")
+    elif big:
         plan.append(("150", max(len(c[2]) for c in big), NB.NQB_BIG, seed, big))
-    for k, c in enumerate(small):
+    for k, c in enumerate(small if not pile_mode else []):
         plan.append((f"20-max {k + 1}" if len(small) > 1 else "20-max", len(c[2]),
                      NB.NQB_SMALL, seed + k, [c]))
     if not plan:
@@ -1363,8 +1465,13 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
     for label, n, nqb, sd, _cs in plan:
         caps = {key_of[i]: int(round(v * n)) for i, v in pcaps.items() if i in key_of}
         fl = {key_of[i]: min(v, n) for i, v in floors.items() if i in key_of}
-        res = NB.build_set(P, elig, n, sd, nqb, caps=caps, floors=fl, ranges=R,
-                           small=small_slate, qb3=qb3)
+        if pile_mode:
+            res = {"lineups": pile["picks"][label], "candidates": len(pile["order"]),
+                   "candidates3": 0, "k3": 0, "left": list(R["left"]),
+                   "tries": pile["tries"], "quota": pile["quota"], "notes": []}
+        else:
+            res = NB.build_set(P, elig, n, sd, nqb, caps=caps, floors=fl, ranges=R,
+                               small=small_slate, qb3=qb3)
         if not res["lineups"]:
             return {"error": f"Built no legal lineups for the {label} set"
                              + (f" — {res['notes'][0]}" if res["notes"] else "")
@@ -1405,6 +1512,22 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
                             f"{a} {b} of {c}" for a, b, c in short))
         npc2 = sum(1 for lu in lus if lu.metrics["npc"] == 2)
         bb = sum(1 for lu in lus if lu.metrics["nbb"])
+        if pile_mode:
+            use = collections.Counter(p.name.strip() for lu in lus for p in lu.players
+                                      if p.pos != "QB")
+            top = use.most_common(1)[0] if use else ("", 0)
+            say("info", f"{label} set: {len(lus)} lineups, {len(qb_n)} QBs (top "
+                        + ", ".join(f"{k} {v}" for k, v in qb_n.most_common(3))
+                        + f"), QB+2 {100 * npc2 // max(1, len(lus))}%, QB+3 "
+                        f"{100 * sum(1 for lu in lus if lu.metrics['npc'] == 3) // max(1, len(lus))}%, "
+                        f"bring-back {100 * bb // max(1, len(lus))}%, most used "
+                        f"{top[0]} {top[1]}, projected "
+                        f"{sum(lu.metrics['score'] for lu in lus) / len(lus):.1f} avg, "
+                        f"${sum(lu.metrics['left'] for lu in lus) / len(lus):.0f} left avg; "
+                        + ("random in fixed shares by QB" if n > NB.SMALL_SET
+                           else f"highest projected of {NB.SEED_WORTH:,} drawn at random")
+                        + f" (seed {sd}).")
+            continue
         say("info", f"{label} set: {len(lus)} lineups, {len(qb_n)} QBs (top "
                     + ", ".join(f"{k} {v}" for k, v in qb_n.most_common(3))
                     + f"), QB+2 {100 * npc2 // max(1, len(lus))}%, "
@@ -1462,6 +1585,9 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
 
     # The check line: what was applied, without opening anything.
     def built(c):
+        if pile_mode:
+            return ("random from the pile, its own draw" if len(c[2]) > SMALL_SET
+                    else "top projected of its own 8,000")
         return ("150 build" if len(c[2]) > SMALL_SET
                 else f"own 20-max set, seed {set_meta[label_of[id(c)]]['seed']}")
     bits = []
@@ -1476,11 +1602,17 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
     if small_slate:
         bits.append(f"SMALL SLATE ({n_games} games): every lineup leaves "
                     f"${NB.SMALL_LEFT[0]:,}–{NB.SMALL_LEFT[1]:,}")
-    bits.append("QB+3 on up to "
-                + ", ".join(f"{m['qb3Allowed']} of {m['n']}" for m in set_meta.values())
-                + f" (Stokastic's share {100 * qb3:.1f}%)" if qb3
-                else f"QB+3 off ({qb3_off})")
-    bits.append(f"own sum {R['pown'][0]:.0f}–{R['pown'][1]:.0f} (field {field_sum:.0f})")
+    if pile_mode:
+        bits.append(f"PILE BUILD (Dec 5): {len(pile['order']):,} lineups after the "
+                    f"eight-step list, {len(pile['draws'])} draws")
+    else:
+        bits.append("QB+3 on up to "
+                    + ", ".join(f"{m['qb3Allowed']} of {m['n']}" for m in set_meta.values())
+                    + f" (Stokastic's share {100 * qb3:.1f}%)" if qb3
+                    else f"QB+3 off ({qb3_off})")
+        bits.append(f"own sum {R['pown'][0]:.0f}–{R['pown'][1]:.0f} (field {field_sum:.0f})")
+        if NB.PILE_BUILD and n_games >= NB.PILE_MIN_GAMES:
+            bits.append("PREVIOUS build (Nov 24), ticked")
     bits.append(f"LineStar totals for {len(tmap)} of {len(teams)} teams" if ls
                 else "NO LineStar — game-total range off")
     bits.append(f"pool {sum(1 for p in players if p.in_pool)}" if pool else "whole board")
@@ -1495,7 +1627,27 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
     files = {k: {"name": names.get(k), "sha1": _sha1(t), "read_at": ts}
              for k, t in (("proj", proj_text), ("field", field_text), ("dk", dk_text),
                           ("linestar", linestar_text)) if (t or "").strip()}
-    settings = {"build": NB.SPEC, "format": "classic", "seed": seed,
+    pile_log = None
+    if pile_mode:
+        L = pile["L"]
+        nm_ = lambda x: obj[x].name.strip()
+        pile_log = {"size": len(pile["order"]), "target": NB.PILE_TARGET,
+                    "draws": len(pile["draws"]),
+                    "fingerprint": NB.fingerprint(pile["order"]),
+                    "drawn": sum(d["drawn"] + d["added_by_the_qb3_draw"]
+                                 for d in pile["draws"]),
+                    "thrownByStep": {s: thrown.get(s, 0) for s in NB.STEPS},
+                    "games": [{"game": list(g), "top5": v, "rank": r}
+                              for g, v, r in L["G"]],
+                    "quota": {nm_(q): v for q, v in pile["quota"].items()},
+                    "qbsOutOfTheFirstFive": sorted(nm_(q) for q in off_q),
+                    "couldBeBreakers": [nm_(x) for x in sorted(
+                        L["A"], key=lambda x: (L["rank"][x], x))],
+                    "threeMostOwnedAt7500": [nm_(x) for x in L["exp_order"]],
+                    "setSeeds": pile["seeds"], "seedWorth": NB.SEED_WORTH,
+                    "fileLineups": len(file_lus9)}
+    settings = {"build": NB.PILE_SPEC if pile_mode else NB.SPEC,
+                "pile": pile_log, "format": "classic", "seed": seed,
                 # "first" from 11-9 on; builds before that (the 11-8 main
                 # slate, week 9) were DST-last and carry no dstRule key.
                 "dstRule": "first" if NB.DST_FIRST else "last",
@@ -3268,6 +3420,9 @@ def main(argv=None):
     ap.add_argument("--remove", help="late scratches, one name per line")
     ap.add_argument("--floors", help="main slate: minimum lineups, 'Name 2' per line")
     ap.add_argument("--caps", help="per-player caps, 'Name 20' per line")
+    ap.add_argument("--prev-build", action="store_true",
+                    help="main slate: the Nov 24 build (picks by projected points) "
+                         "instead of the Dec 5 pile build")
     ap.add_argument("--old-build", action="store_true",
                     help="main slate: the OLD builder (fallback)")
     ap.add_argument("--split", type=int, default=None,
@@ -3381,6 +3536,7 @@ def main(argv=None):
         "contests": picked, "remove": _read(a.remove),
         "floorPlayers": _read(a.floors), "capPlayers": _read(a.caps),
         "oldBuild": a.old_build,
+        "prevBuild": a.prev_build,
         "pool": _read(a.pool), "cores": _read(a.cores),
         "n": a.n, "split": a.split, "sims": a.sims, "seed": a.seed,
         "format": a.format,
