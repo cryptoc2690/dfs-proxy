@@ -21,6 +21,7 @@ was never tested.
 from __future__ import annotations
 
 import collections
+import hashlib
 import random
 
 from dk import SALARY_CAP, normalize_name
@@ -182,7 +183,7 @@ def qb_quotas(P, elig, n, nqb, alpha=ALPHA, vt_range=None):
     ok = lambda q: (vt_range is None or P[q]["total"] is None
                     or vt_range[0] <= P[q]["total"] <= vt_range[1])
     qbs = sorted([q for q in elig if P[q]["pos"] == "QB" and ok(q)],
-                 key=lambda q: -P[q]["proj"])[:nqb]
+                 key=lambda q: (-P[q]["proj"], q))[:nqb]
     if not qbs:
         return {}
     w = [P[q]["proj"] ** alpha for q in qbs]
@@ -198,8 +199,12 @@ def qb_quotas(P, elig, n, nqb, alpha=ALPHA, vt_range=None):
 
 
 def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_PROJ,
-             dst_first=None, npc_ok=(1, 2)):
+             dst_first=None, npc_ok=(1, 2), as_drawn=False):
     """-> {sorted name tuple: (score, qb, npc)}, attempts made.
+
+    `as_drawn` (Dec 5, the pile build): the draw before the keep rules. Only
+    the salary left and, when `npc_ok` is given, the stack size are tested;
+    in_ranges is not applied. The random calls and their order do not move.
 
     `npc_ok` is which stack sizes are kept ((3,) for the QB+3 draw). With
     R["left"] = (0, 400) this is the build as it has run since Nov 9."""
@@ -288,7 +293,12 @@ def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_P
                 continue
             key = tuple(sorted(lineup))
             ft = lineup_feats(key, P)
-            if not in_ranges(ft, R, npc_ok):
+            if as_drawn:
+                if not (R["left"][0] <= ft["left"] <= R["left"][1]):
+                    continue
+                if npc_ok is not None and ft["npc"] not in npc_ok:
+                    continue
+            elif not in_ranges(ft, R, npc_ok):
                 continue
             if ft["left"] < 0 or ft["left"] > 2000:
                 continue
@@ -465,6 +475,118 @@ def build_set(P, elig, n, seed, nqb, caps=None, floors=None, ranges=None,
         chosen = select(cands, n, CAP, quota, stack_quotas(n), caps=caps, floors=floors)
     out["lineups"] = chosen
     return out
+
+
+
+
+# ---------------- the pile build (Dec 5) ----------------
+# Copied unedited from the analysis chat's handover (pile_build.py, Where The
+# Pile Comes From 12-05). README "Dec 5: the pile build" says what it is.
+PILE_BUILD = True           # main slates of 5+ games; False = the Nov 24 build
+PILE_SPEC = "pile-2026-12-05"
+PILE_MIN_GAMES = 5          # 3-4 game slates stay on the Nov 24 build (not measured)
+PILE_QUOTA_N = 150          # the draw always uses the 150's QB quotas
+PILE_TARGET = 100000        # lineups the list must leave
+MAX_DRAWS = 150
+GAMES_FIRST = 5; STAR_PRICE = 7500; FILE_TOP = 40; BREAKERS_MIN = 2; LT5_MAX = 3; EXP_TOP = 3; EXP_MAX = 1
+SEED_WORTH = 8000           # a 20: the highest projected of this many drawn at random
+STEPS = ("G", "ST", "B1", "R", "P", "U5", "S", "WR1")
+STEP_TEXT = {"G": "QB outside the first five games", "ST": "no player at $7,500+", "B1": "one catcher and nobody from the other side", "R": "an RB of the QB's team", "P": "fewer than two could-be-breakers",
+             "U5": "four or more under 5% projected", "S": "two or more of the three most owned at $7,500+", "WR1": "no could-be-breaker WR/TE in the QB's game"}
+SKILL = ("RB", "WR", "TE")
+
+
+def draw_as_drawn(P, elig, quota, seed, R):
+    """one seed of the live draw, as drawn: the first draw whole, plus the QB+3 draw's lineups with exactly three catchers that the first did not make"""
+    a, t1 = generate(P, elig, quota, random.Random(seed), R, as_drawn=True, npc_ok=None)
+    b, t2 = generate(P, elig, quota, random.Random(f"{seed}|qb3"), R, stack_probs={3: 1.0}, npc_ok=(3,), as_drawn=True); n1 = len(a); add = 0
+    for k, v in b.items():
+        if k not in a: a[k] = v; add += 1
+    return a, n1, add, t1 + t2
+def games(P):
+    """-> [(game, the five best projections added up, rank)], {QB key: his game's rank}.  Ties go to the game whose two team names sort first."""
+    best = collections.defaultdict(list)
+    for x in P:
+        if P[x]["pos"] != "DST" and P[x]["team"]: best[P[x]["team"]].append(P[x]["proj"])
+    gs = sorted({tuple(sorted((P[x]["team"], P[x]["opp"]))) for x in P if P[x]["pos"] == "QB" and P[x]["team"] and P[x]["opp"]})
+    top5 = {g: sum(sorted(best.get(g[0], []) + best.get(g[1], []), reverse=True)[:5]) for g in gs}; rank = {g: i + 1 for i, g in enumerate(sorted(gs, key=lambda g: (-top5[g], g)))}
+    qgame = {x: rank[tuple(sorted((P[x]["team"], P[x]["opp"])))] for x in P if P[x]["pos"] == "QB" and P[x]["team"] and P[x]["opp"]}
+    return [(g, round(top5[g], 2), rank[g]) for g in sorted(gs, key=lambda g: rank[g])], qgame
+def list_setup(P, pool, file_lineups):
+    """everything the eight steps read, from the player table, the typed pool and Stokastic's lineups file"""
+    G, qgame = games(P); use = collections.Counter(x for ks in file_lineups for x in ks); order = sorted(use, key=lambda x: (-use[x], x))
+    rank = {x: i + 1 for i, x in enumerate([x for x in order if not (x in P and P[x]["pos"] == "DST")])}                 # the most-used ranking; the DSTs are not ranked
+    A = {x for x in P if P[x]["pos"] in SKILL and P[x]["proj"] > 0 and (not pool or x in pool) and rank.get(x, 10 ** 9) <= FILE_TOP}
+    exp = sorted((x for x in P if P[x]["pos"] in SKILL and P[x]["sal"] >= STAR_PRICE and P[x]["proj"] > 0), key=lambda x: (-P[x]["pown"], -P[x]["proj"], x))[:EXP_TOP]
+    return dict(G=G, qgame=qgame, ngames=len(G), A=A, Awt={x for x in A if P[x]["pos"] != "RB"}, exp=set(exp), exp_order=exp, rank=rank, use=use)
+def list_break(names, P, L):
+    """the first of the eight steps a lineup fails, or None if it stays"""
+    Q = next(x for x in names if P[x]["pos"] == "QB"); T, O = P[Q]["team"], P[Q]["opp"]; npc = nbb = qbrb = star = lt5 = nA = nexp = wr1 = 0
+    for x in names:
+        a = P[x]; pos = a["pos"]
+        if pos != "DST" and a["sal"] >= STAR_PRICE: star = 1
+        if a["pown"] < 5: lt5 += 1
+        if pos in SKILL:
+            if a["team"] == T:
+                if pos == "RB": qbrb = 1
+                else: npc += 1
+            elif a["team"] == O: nbb += 1
+            if x in L["A"]:
+                nA += 1
+                if pos != "RB" and (a["team"] == T or a["team"] == O): wr1 = 1
+            if x in L["exp"]: nexp += 1
+    if not (L["ngames"] <= GAMES_FIRST or L["qgame"].get(Q, 99) <= GAMES_FIRST): return "G"
+    if not star: return "ST"
+    if npc == 1 and nbb == 0: return "B1"
+    if qbrb: return "R"
+    if nA < BREAKERS_MIN: return "P"
+    if lt5 > LT5_MAX: return "U5"
+    if nexp > EXP_MAX: return "S"
+    if not wr1: return "WR1"
+    return None
+_W = {}
+def _init(P, elig, quota, R, L): _W.update(P=P, elig=elig, quota=quota, R=R, L=L)
+def _one(seed):
+    """one draw and the list on it -> (seed, drawn by the first draw, added by the QB+3 draw, tries, [lineups the list keeps], thrown by each step, fingerprint of the draw)"""
+    P, L = _W["P"], _W["L"]; a, n1, add, tries = draw_as_drawn(P, _W["elig"], _W["quota"], seed, _W["R"]); thrown = collections.Counter(); kept = []
+    for k in a:
+        b = list_break(k, P, L)
+        if b: thrown[b] += 1
+        else: kept.append(k)
+    return seed, n1, add, tries, kept, dict(thrown), fingerprint(a)
+def fingerprint(lineups):
+    """one short string for a set of lineups: the same lineups give the same string, whatever their order"""
+    h = hashlib.sha1()
+    for k in sorted(lineups): h.update(("|".join(k) + "\n").encode("utf-8"))
+    return h.hexdigest()[:16]
+def build_pile(P, elig, quota, R, L, seed=0, target=PILE_TARGET, max_draws=MAX_DRAWS, jobs=1, say=None):
+    """draws for seed, seed + 1, ... pooled until the list leaves `target` lineups -> (pile sorted by QB then names, {lineup: QB}, the counts of every draw).
+    The draws are independent: run side by side or one after another, the pile is the same, because a draw past the one that reaches the target is not used."""
+    pile = {}; draws = []; i = 0; pool_ = None
+    if jobs > 1:
+        import multiprocessing as mp; pool_ = mp.Pool(jobs, initializer=_init, initargs=(P, elig, quota, R, L))
+    else: _init(P, elig, quota, R, L)
+    try:
+        while len(pile) < target and i < max_draws:
+            batch = list(range(seed + i, seed + min(max_draws, i + max(1, jobs)))); res = pool_.map(_one, batch) if pool_ else [_one(batch[0])]
+            for sd, n1, add, tries, kept, thrown, fp in sorted(res):
+                if len(pile) >= target: break                                     # made beside the others, not needed: not used
+                new = 0
+                for k in kept:
+                    if k not in pile: pile[k] = next(x for x in k if P[x]["pos"] == "QB"); new += 1
+                draws.append(dict(seed=sd, drawn=n1, added_by_the_qb3_draw=add, tries=tries, kept_by_the_list=len(kept), new_to_the_pile=new, pile=len(pile), thrown=thrown, fingerprint=fp)); i += 1
+            if say: say(f"  {i} draws: the list has left {len(pile):,}")
+    finally:
+        if pool_: pool_.close(); pool_.join()
+    order = sorted(pile, key=lambda k: (pile[k], k)); return order, pile, draws
+def pick_fixed_shares(order, m, rng):
+    """the 150: `order` is the pile sorted by QB, then by the nine names; every (n / m)-th lineup from a random start, so each QB holds his share of the pile"""
+    n = len(order)
+    if n <= m: return list(order)
+    step = n / float(m); u = rng.random() * step; return [order[min(n - 1, int(u + j * step))] for j in range(m)]
+def pick_highest(order, score, m, rng, worth=SEED_WORTH):
+    """a 20: `worth` lineups of the pile drawn at random, and the m highest projected of those (ties by the nine names)"""
+    sub = rng.sample(order, min(worth, len(order))); sub.sort(key=lambda k: (-score[k], k)); return sub[:m]
 
 
 def would_be_value_adds(P, pool, k=5):

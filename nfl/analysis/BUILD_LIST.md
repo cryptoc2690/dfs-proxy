@@ -2,7 +2,7 @@
 
 Nothing here gets built until the owner says so. He wants the ground truth on breakers first (12-04). Do not ask about the build; keep this list current.
 
-The live tool is unchanged since commit 6dcbc43 (11-24): the Stage 3 build, small-slate rule, QB+3 at the file's share. Showdown runs the old build.
+**Built 12-05 (owner sent the handover): the pile build is live for main slates of 5+ games.** Source = the draw as drawn; the eight-step list; a random 150 in fixed shares by QB; a 20-max = the highest projected of its own 8,000; every contest its own draw. Proved against the handover script (same pile fingerprint, every contest pick for pick). 3-4 game slates and the "Previous build (Nov 24)" tick box run the old build (byte-identical). Showdown unchanged. See README "The pile build, Dec 5". Main-slate items 1-3 below are inside it; items 4-6 are superseded or parked.
 
 ## Main slate: items with a report behind them
 

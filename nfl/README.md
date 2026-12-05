@@ -35,6 +35,46 @@ any late scratches and caps. Tick the contests. Build.
 | pick | by projected points under a 55% cap on every player, the QB quotas and the QB+2 quota |
 | not in it | no simulation, no Stokastic half, no cores, no value/owned adds, no lottery, no QB floor, no tier leverage, no tilt |
 
+**The pile build, Dec 5 — main slates of 5+ games. Read before reviewing 12-06.**
+From the analysis chat's handover (`analysis/handover_12-05/`: its README, the
+one script `pile_build.py`, `check.py`). The functions are copied from that
+script unedited (`newbuild.py`, "the pile build"), and the port was proved
+against it: the same pile (size, draws, fingerprint) and every contest pick for
+pick.
+- **The source** is the same draw as before (`generate`, both the QB+1/QB+2
+  draw and the QB+3 draw), taken **as drawn**: the keep rules (`in_ranges`: the
+  own-sum window, the under-2% limit) are not applied. Draws are pooled, seed,
+  seed+1, …, until the list leaves 100,000 lineups (150 draws at most).
+- **The list, eight steps.** A lineup stays only if: its QB's game is one of
+  the slate's first five (by the five best projections in the game added up);
+  it holds a player at $7,500+; it is not "one catcher and nobody from the other
+  side"; no RB of the QB's team; two or more could-be-breakers (an RB/WR/TE of
+  the typed pool who is one of the 40 most used players of Stokastic's lineups
+  file); at most three players under 5%; at most one of the three most owned
+  RB/WR/TE at $7,500+; a could-be-breaker WR/TE from the QB's game.
+- **The 150** (any contest over 20 entries): random, in fixed shares by QB. No
+  score order, no 55% cap, no stack quota. **A 20-max:** the highest projected
+  of 8,000 drawn at random from the pile. **Every contest gets its own draw**
+  (two 150-maxes no longer share a set).
+- **Why (backtest, twelve 2026 slates):** the owner chose the top 50 over
+  cashes. A random 150 from the pile holds a top 50 in 8.7% of sets against
+  6.5% for the old pick, which had no 1st or top 5 in 1,440 sets; the old pick
+  cashes 48 of 150 against 34 and loses 17% of seasons against 44%. On 2025
+  (stand-ins) the list read 1.4x where 2026 read 2x, so the size is unproven.
+- **Needs Stokastic's lineups file in slot 2.** Without it, or with another
+  slate's, the build stops and says so. Typed caps and minimum lines are not
+  applied (the build warns); scratches work.
+- **3- and 4-game slates stay on the Nov 24 build** (not measured; the draw
+  runs out of lineups). **"Previous build (Nov 24)"** in Settings (`--prev-build`)
+  runs the old pick on a main slate: its upload is byte-identical to before.
+- A run takes 10 to 60 seconds one draw at a time (8 to 25 draws).
+- **Logged:** `build` `pile-2026-12-05` and `settings.pile` (size, draws,
+  fingerprint, what each step threw away, the games ranked, the QB quotas, the
+  QBs the game cut took out, the could-be-breakers, the three most owned at
+  $7,500+, each set's seed). Each entry row carries its set and seed.
+- **Not in it:** an open seat for a player outside the pool; the TE-dollars
+  cut (a near miss, the analysis chat's shadow S84).
+
 **Small slates and QB+3, Nov 24 — read before reviewing Thanksgiving.** From
 the analysis chat's Shapes Build List 11-24. Both pieces are ported line for
 line and matched on its worked examples (Thursday's early files; the saved
