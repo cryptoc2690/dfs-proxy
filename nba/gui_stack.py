@@ -1,4 +1,4 @@
-"""The short page for the stack build (Dec 2): three files, Build, Late swap, and
+"""The short page for the stack build (Dec 2): three files and LineStar's (Dec 5), Build, Late swap, and
 the exposure table, which is always on the page and is redone by each run.
 Served at / while app.STACK_BUILD is on; the page as it was is at /old."""
 
@@ -60,6 +60,7 @@ INDEX_HTML = r"""<!doctype html>
     <div class="slot" data-k="proj"><b>1 · Stokastic projections</b><span>drop or click (the newest one for late swap)</span><input type="file" accept=".csv"></div>
     <div class="slot" data-k="field"><b>2 · Stokastic lineup file</b><span>drop or click (the whole file)</span><input type="file" accept=".csv"></div>
     <div class="slot" data-k="dk"><b>3 · DK entries file</b><span>drop or click (the current export for late swap)</span><input type="file" accept=".csv"></div>
+    <div class="slot" data-k="linestar"><b>4 · LineStar projections</b><span>drop or click (for the LineStar cuts; not needed for late swap)</span><input type="file" accept=".csv"></div>
   </div>
   <div id="contests"></div>
   <div id="bar">
@@ -80,7 +81,7 @@ INDEX_HTML = r"""<!doctype html>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const files = {proj:null, field:null, dk:null}, fileNames = {};
+const files = {proj:null, field:null, dk:null, linestar:null}, fileNames = {};
 let result = null, swapResult = null;
 let views = [], before = null, tab = 0, expLabel = '';
 
@@ -167,7 +168,7 @@ $('#go').addEventListener('click', async () => {
   const b = $('#go'); busy(b, 'Building…'); $('#dl').style.display = 'none'; result = null;
   try {
     const res = await fetch('/api/build', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({proj: files.proj, field: files.field, dk: files.dk, options: contests.length ? {fileNames: fileNames, contests: ticked()} : {fileNames: fileNames}})});
+      body: JSON.stringify({proj: files.proj, field: files.field, dk: files.dk, linestar: files.linestar, options: contests.length ? {fileNames: fileNames, contests: ticked()} : {fileNames: fileNames}})});
     const d = await res.json(); result = d;
     if(d.error){ msgs((d.notes || []).filter(n => n.type === 'warn').map(n => n.text), d.error); $('#line').textContent = ''; }
     else {

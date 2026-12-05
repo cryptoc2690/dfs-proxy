@@ -3712,7 +3712,7 @@ def _describe(kind, text):
                 return {"ok": False, "msg": "that is a post-game LineStar file — grade "
                                             "with the DK standings instead"}
             return {"ok": True, "msg": f"{rep['players']} players, Vegas for "
-                                       f"{len(rep['teams'])} teams (logged only)"}
+                                       f"{len(rep['teams'])} teams"}
         if kind == "standings":
             rows, rep = read_standings(text)
             if rep.get("error"):
