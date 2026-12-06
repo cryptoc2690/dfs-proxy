@@ -1354,6 +1354,32 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
     if not pool:
         say("info", "No pool typed, so the whole board (projection 2+) is eligible. "
                     "The tested build used your sheet.")
+    else:
+        # Display only (Open Seat report, 12-05): clear lead backs the market
+        # likes that are not on the sheet. It changes no lineup; the call to
+        # type one in stays the owner's. Never allowed to stop a build.
+        try:
+            rbs = collections.defaultdict(list)
+            for k_, a_ in P.items():
+                if a_["pos"] == "RB" and a_["team"] and a_["proj"] > 0:
+                    rbs[a_["team"]].append((a_["proj"], k_))
+            off = []
+            for t_, v_ in rbs.items():
+                v_.sort(reverse=True)
+                top_p, top_k = v_[0]
+                nxt = v_[1][0] if len(v_) > 1 else 0.0
+                if (nxt <= 0.6 * top_p and top_k not in pool and top_k not in removed
+                        and P[top_k]["pown"] >= 5):
+                    off.append(top_k)
+            off.sort(key=lambda k_: -P[k_]["pown"])
+            say("info", "Lead backs off your sheet (projected 5%+): "
+                        + ("; ".join(f"{obj[k_].name.strip()} ({P[k_]['team']}, "
+                                     f"${P[k_]['sal']:,.0f}, {P[k_]['proj']:.1f} pts, "
+                                     f"{P[k_]['pown']:.1f}% owned)" for k_ in off)
+                           + ". Not in any lineup unless you add them to the pool."
+                           if off else "none."))
+        except Exception:
+            pass
 
     by_id = {p.dk_id: p for p in players}
     key_of = {p.dk_id: normalize_name(p.name) for p in players}

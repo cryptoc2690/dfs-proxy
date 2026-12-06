@@ -72,8 +72,13 @@ pick.
   fingerprint, what each step threw away, the games ranked, the QB quotas, the
   QBs the game cut took out, the could-be-breakers, the three most owned at
   $7,500+, each set's seed). Each entry row carries its set and seed.
-- **Not in it:** an open seat for a player outside the pool; the TE-dollars
-  cut (a near miss, the analysis chat's shadow S84).
+- **A line on the page (Dec 6, display only):** "Lead backs off your sheet
+  (projected 5%+)". A lead back is his team's highest projected RB with the
+  next RB at 60% of his projection or less. It changes no lineup (Open Seat
+  report 12-05: an open seat spread through the draw does not pass; the three
+  misses a rule names were such backs).
+- **Not in it:** the second set of 20 with a named lead back (`SECOND_SET`, a
+  lean, waiting on the owner); the TE-dollars cut (shadow S84).
 
 **Small slates and QB+3, Nov 24 — read before reviewing Thanksgiving.** From
 the analysis chat's Shapes Build List 11-24. Both pieces are ported line for
