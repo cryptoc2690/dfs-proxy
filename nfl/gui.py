@@ -127,6 +127,12 @@ INDEX_HTML = r"""<!doctype html>
      the old build's settings only show for showdown or the fallback. */
   body.sd .oldset,body.cl.old .oldset,body.cl.old .oldcl{display:block}
   body.cl:not(.old) .newcl{display:block}
+  /* Caps and minimum lines: showdown, or a main slate on the Nov 24 build
+     (the tick box, or a 3-4 game slate). The pile build does not use them. */
+  .capbox,.prevonly{display:none}
+  body.sd .capbox,body.cl.prev .capbox,body.cl.prev .prevonly{display:block}
+  .note.check ul{margin:4px 0 0 18px;padding:0}
+  .hint ol{margin:4px 0 4px 18px;padding:0}
   .note.check{border-color:#2e5f8f;background:#122033;color:#bcd6f5}
   .trio{display:flex;gap:6px}
   .trio input{text-align:right}
@@ -143,7 +149,7 @@ INDEX_HTML = r"""<!doctype html>
   <div class="fslot req" id="s_proj"><b>1 · Stokastic projections</b>
     <span class="fstate">required — drop or click</span></div>
   <div class="fslot req" id="s_field"><b>2 · Stokastic lineups</b>
-    <span class="fstate">showdown: the field · main: the list's 40 most used — drop or click</span></div>
+    <span class="fstate">required — drop or click</span></div>
   <div class="fslot req" id="s_dk"><b>3 · DK entries export</b>
     <span class="fstate">needed to upload — drop or click</span></div>
   <div class="fslot" id="s_ls"><b>4 · LineStar <span style="opacity:.6">(main: game totals)</span></b>
@@ -151,7 +157,7 @@ INDEX_HTML = r"""<!doctype html>
 </div>
 
 <details id="setwrap">
-  <summary>Settings — contests, pool, late scratches, caps</summary>
+  <summary>Settings — contests, pool, late scratches</summary>
   <div id="contestwrap" style="display:none;padding:12px 22px 4px">
     <label style="margin-top:0">Contests to fill <span class="muted">— only ticked
       contests are built and written to the upload file</span></label>
@@ -162,23 +168,27 @@ INDEX_HTML = r"""<!doctype html>
   </div>
   <div class="setgrid">
     <div class="cl-only">
-      <label style="font-weight:normal;margin-top:0"><input id="oldbuild" type="checkbox"
-        style="width:auto"> Use the OLD main-slate build (fallback)</label>
-      <label style="font-weight:normal;margin-top:4px"><input id="prevbuild" type="checkbox"
-        style="width:auto"> Previous build (Nov 24: picks by projected points)</label>
-      <div class="hint newcl"><b>Main slate (5+ games) runs the pile build (Dec 5).</b>
-        The same draw as before (QB+1/QB+2, a QB+3 draw, bring-back ~60%, never the
-        QB's RB, the defense right after the stack, 15 QBs by projection², ≤$400 left,
-        QB game total 41.5+ from LineStar), repeated until 100,000 lineups pass the
-        eight-step list: QB from one of the top five games · a $7,500+ player · no lone
-        catcher · no QB with his RB · two could-be-breakers (your pool × the 40 most
-        used players in Stokastic's lineups file) · at most three under 5% · at most
-        one of the three most owned at $7,500+ · a could-be-breaker WR/TE in the QB's
-        game. <b>The 150 is a random draw</b> from that pile in fixed shares by QB;
-        each 20-max is the highest projected of its own 8,000. Every contest gets its
-        own draw. <b>Needs Stokastic's lineups file in slot 2.</b> Typed caps and
-        minimums are not applied. <b>A 3- or 4-game slate</b> runs the Nov 24 build
-        (every lineup leaves $500–1,500).</div>
+      <input id="oldbuild" type="checkbox" hidden>
+      <div class="hint newcl" style="margin-top:0"><b>How a main slate (5+ games) is built</b>
+        <ol>
+          <li>Only your pool is used, plus every defense.</li>
+          <li>Up to 15 of your QBs get lineups, from games with a total of 41.5+.</li>
+          <li>Lineups are drawn around each QB: one to three of his pass catchers,
+            a player from the other team about 60% of the time, never his own RB,
+            a defense facing nobody in the lineup, the cap spent to within $400.</li>
+          <li>A lineup is kept only if: the QB is from a top-five game · it has a
+            $7,500+ player · a QB with one catcher also has someone from the other
+            team · two could-be-breakers (your pool &times; Stokastic's 40 most used)
+            · at most three players under 5% · at most one of the three most owned
+            at $7,500+ · a could-be-breaker WR/TE in the QB's game.</li>
+          <li>Drawing repeats until 100,000 lineups are kept.</li>
+          <li>A 150-max gets 150 at random, each QB his share. A 20-max gets the
+            20 highest projected of 8,000 random ones. Every contest its own draw.</li>
+        </ol>
+        Caps and minimums are not used. A 3- or 4-game slate runs the Nov 24 build
+        (every lineup leaves $500–1,500, picked by projection).</div>
+      <label style="font-weight:normal;margin-top:6px"><input id="prevbuild" type="checkbox"
+        style="width:auto"> Use the previous build (Nov 24: picked by projected points, 55% cap)</label>
     </div>
     <div class="oldset">
       <label>Lineups <span class="muted">— blank = read from the DK file</span></label>
@@ -265,7 +275,7 @@ INDEX_HTML = r"""<!doctype html>
       <input id="minproj" type="number" value="2" step="0.5">
     </div>
     <div>
-      <label>Sharp's pool</label>
+      <label>Your pool</label>
       <div class="pick">
         <input id="poolin" type="text" autocomplete="off" disabled
                placeholder="drop the projections file first">
@@ -298,7 +308,7 @@ INDEX_HTML = r"""<!doctype html>
       <textarea id="remove" rows="3" spellcheck="false"
                 placeholder="one name per line"></textarea>
       <div class="picknote">Taken off the board before anything is built.</div>
-      <div class="newcl">
+      <div class="prevonly">
       <label>Minimum lineups <span class="muted">(optional)</span></label>
       <textarea id="floors" rows="3" spellcheck="false"
                 placeholder="Josh Allen 2"></textarea>
@@ -319,7 +329,7 @@ INDEX_HTML = r"""<!doctype html>
         comma-separated list. Cores count as in-pool automatically. Click a chip
         to remove it.</div>
     </div>
-    <div>
+    <div class="capbox">
       <label>Cap individual players <span id="capwho" class="muted">— none set</span></label>
       <textarea id="capplayers" rows="4" spellcheck="false"
                 placeholder="Frank Gore Jr. 10&#10;Josh Allen 40&#10;CPT Bijan Robinson 15"></textarea>
@@ -348,13 +358,12 @@ INDEX_HTML = r"""<!doctype html>
   <div id="welcome">
     <p><b>Main slate:</b> drop 1 (Stokastic projections), 2 (Stokastic lineups:
       the build needs it), 3 (your DK entries export, downloaded before lock)
-      and 4 (LineStar pre-game, for the game totals). Type your pool, any late scratches and caps in Settings, tick the
-      contests, press build.</p>
+      and 4 (LineStar pre-game, for the game totals). Type your pool and any late
+      scratches in Settings, tick the contests, press build. It takes up to a minute.</p>
     <p><b>Showdown:</b> drop 1, 2 (Stokastic lineups — pull it in the same minute
       as the projections) and 3. Showdown builds exactly as before.</p>
-    <p>Everything else comes from the files: the format, the contests, how many
-      lineups, each 20-max's own set, the ours/Stokastic split and the contest
-      size. The line at the top of the results says what was applied.</p>
+    <p>Everything else comes from the files: the format, the contests and how many
+      lineups. The box at the top of the results says what was applied.</p>
   </div>
   <div id="out"></div>
 </main>
@@ -432,7 +441,7 @@ function slot(key, el){
           okMsg[key] = '✓ ' + f.name + ' — ' + d.msg;
           mark('loaded', okMsg[key]);
           if(d.format) setFmt(d.format, key === 'dk');
-          if(key in slates) slates[key] = d.teams || null;
+          if(key in slates){ slates[key] = d.teams || null; updPrev(); }
           if(key === 'dk') showContests(d.contests || []);
           crossCheck();
           if(key === 'linestar')
@@ -511,8 +520,14 @@ function pickedContests(){
   const boxes = [...document.querySelectorAll('.ctbox')];
   return boxes.length ? boxes.filter(b => b.checked).map(b => b.value) : null;
 }
-$('#oldbuild').addEventListener('change', e =>
-  document.body.classList.toggle('old', e.target.checked));
+// The Nov 24 build (and so the caps and minimum boxes) is in play when the box
+// is ticked or the slate has 3-4 games (6 to 8 teams).
+function updPrev(){
+  const n = (slates.proj || []).length;
+  document.body.classList.toggle('prev', $('#prevbuild').checked
+    || (fmt === 'classic' && n >= 6 && n <= 8));
+}
+$('#prevbuild').addEventListener('change', updPrev);
 
 // ---- type-ahead pickers, enabled once the slate is known ----
 const sel = {pool:new Set(), core:new Set()};
@@ -837,7 +852,8 @@ function exposureHtml(e, n, sd){
 
 function render(d){
   let h = '';
-  if(d.check) h += '<div class="note check"><b>Applied:</b> '+esc(d.check)+'</div>';
+  if(d.check) h += '<div class="note check"><b>Applied</b><ul>'
+    + d.check.split(' · ').map(x => '<li>'+esc(x)+'</li>').join('') + '</ul></div>';
   (d.notes||[]).forEach(n => {
     h += '<div class="note '+n.type+'">'+esc(n.text)+'</div>';
   });

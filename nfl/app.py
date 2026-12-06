@@ -1522,15 +1522,18 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
             pile["seeds"][lab] = sd_
             plan.append((lab, n_req, NB.NQB_BIG, sd_, []))
         nm_ = lambda x: obj[x].name.strip()
-        say("info", f"Pile: {len(draws)} draws, the eight-step list left "
-                    f"{len(order):,} lineups. Top games: "
+        say("info", "Top five games (only their QBs are kept): "
                     + ", ".join(f"{g[0]}/{g[1]}" for g, _v, r in L["G"]
-                                if r <= NB.GAMES_FIRST)
-                    + (". QBs taken out by the game cut: "
-                       + ", ".join(nm_(q) for q in sorted(off_q)) if off_q else "")
-                    + f". Could-be-breakers: {len(L['A'])}. Most owned at "
-                    f"${NB.STAR_PRICE:,}+ (at most one a lineup): "
-                    + ", ".join(nm_(x) for x in L["exp_order"]) + ".")
+                                if r <= NB.GAMES_FIRST) + ".")
+        say("info", "QBs from your pool removed by that cut: "
+                    + (", ".join(nm_(q) for q in sorted(off_q)) if off_q else "none")
+                    + ". QBs with lineups: "
+                    + ", ".join(nm_(q) for q in sorted(quota_p) if q not in off_q) + ".")
+        say("info", f"Most owned at ${NB.STAR_PRICE:,}+ (at most one of these in a "
+                    f"lineup): " + ", ".join(nm_(x) for x in L["exp_order"]) + ".")
+        say("info", f"Could-be-breakers (your pool among Stokastic's 40 most used): "
+                    f"{len(L['A'])}. The pile: {len(order):,} lineups kept, from "
+                    f"{len(draws)} draws.")
         if len(L["A"]) < 15:
             say("warn", f"Only {len(L['A'])} could-be-breakers (pool players among "
                         f"the file's 40 most used). The list needs two in every "
