@@ -184,6 +184,9 @@ INDEX_HTML = r"""<!doctype html>
           <li>Drawing repeats until 100,000 lineups are kept.</li>
           <li>A 150-max gets 150 at random, each QB his share. A 20-max gets the
             20 highest projected of 8,000 random ones. Every contest its own draw.</li>
+          <li>If a clear lead back the market likes (5%+ owned) is not on your sheet,
+            20 of every 150 are lineups that hold him; the other 130 stay inside your
+            pool. Nobody like that: all 150 are from your pool. A 20-max is not changed.</li>
         </ol>
         Caps and minimums are not used. A 3- or 4-game slate runs the Nov 24 build
         (every lineup leaves $500–1,500, picked by projection).</div>

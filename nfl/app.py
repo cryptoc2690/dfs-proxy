@@ -1413,32 +1413,13 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
     if not pool:
         say("info", "No pool typed, so the whole board (projection 2+) is eligible. "
                     "The tested build used your sheet.")
-    else:
-        # Display only (Open Seat report, 12-05): clear lead backs the market
-        # likes that are not on the sheet. It changes no lineup; the call to
-        # type one in stays the owner's. Never allowed to stop a build.
-        try:
-            rbs = collections.defaultdict(list)
-            for k_, a_ in P.items():
-                if a_["pos"] == "RB" and a_["team"] and a_["proj"] > 0:
-                    rbs[a_["team"]].append((a_["proj"], k_))
-            off = []
-            for t_, v_ in rbs.items():
-                v_.sort(reverse=True)
-                top_p, top_k = v_[0]
-                nxt = v_[1][0] if len(v_) > 1 else 0.0
-                if (nxt <= 0.6 * top_p and top_k not in pool and top_k not in removed
-                        and P[top_k]["pown"] >= 5):
-                    off.append(top_k)
-            off.sort(key=lambda k_: -P[k_]["pown"])
-            say("info", "Lead backs off your sheet (projected 5%+): "
-                        + ("; ".join(f"{obj[k_].name.strip()} ({P[k_]['team']}, "
-                                     f"${P[k_]['sal']:,.0f}, {P[k_]['proj']:.1f} pts, "
-                                     f"{P[k_]['pown']:.1f}% owned)" for k_ in off)
-                           + ". Not in any lineup unless you add them to the pool."
-                           if off else "none."))
-        except Exception:
-            pass
+    named = NB.named_backs(P, pool, removed)    # clear lead backs off the sheet, 5%+
+    if pool:
+        say("info", "Lead backs off your sheet (projected 5%+): "
+                    + ("; ".join(f"{obj[k_].name.strip()} ({P[k_]['team']}, "
+                                 f"${P[k_]['sal']:,.0f}, {P[k_]['proj']:.1f} pts, "
+                                 f"{P[k_]['pown']:.1f}% owned)" for k_ in named)
+                       if named else "none") + ".")
 
     by_id = {p.dk_id: p for p in players}
     key_of = {p.dk_id: normalize_name(p.name) for p in players}
@@ -1481,13 +1462,30 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
                              "catchers, and that the lineups file is this slate's.",
                     "notes": notes}
         score_p = {k: sum(P[x]["proj"] for x in k) for k in order}
+        # The second set: the same draws again with the named backs allowed in.
+        order2, draws2 = (NB.build_second(P, elig, quota_p, {"left": R["left"]}, L,
+                                          named, [d["seed"] for d in draws])
+                          if (NB.SECOND_SET and named) else ([], []))
+        for k2 in order2:
+            score_p[k2] = sum(P[x]["proj"] for x in k2)
+        if named:
+            say("info", (f"Second set ON: {NB.SECOND_SET} of every 150 hold one of "
+                         f"those lead backs, drawn from {len(order2):,} such lineups; "
+                         f"the other {150 - NB.SECOND_SET} are from your pool only. "
+                         f"A 20-max is not changed."
+                         if NB.SECOND_SET and order2 else
+                         "Those lead backs are in no lineup (the second set is off)."
+                         if not NB.SECOND_SET else
+                         "Second set: no lineup with those lead backs passed the "
+                         "list, so every lineup is from your pool."))
         thrown = collections.Counter()
         for d in draws:
             thrown.update(d["thrown"])
         off_q = [q for q in quota_p if not (L["ngames"] <= NB.GAMES_FIRST
                                              or L["qgame"].get(q, 99) <= NB.GAMES_FIRST)]
         pile = {"order": order, "score": score_p, "quota": quota_p, "L": L,
-                "draws": draws, "picks": {}, "seeds": {},
+                "draws": draws, "picks": {}, "seeds": {}, "order2": order2,
+                "draws2": draws2,
                 "tries": sum(d["tries"] for d in draws)}
         if len(order) < NB.PILE_TARGET:
             say("warn", f"The list left {len(order):,} lineups after {len(draws)} "
@@ -1500,7 +1498,7 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
             if m > NB.SMALL_SET:
                 lab = "150" if nb_ == 1 else f"150 #{j + 1}"
                 sd_ = f"{seed}|150|{j}"
-                pile["picks"][lab] = NB.pick_fixed_shares(order, m, random.Random(sd_))
+                pile["picks"][lab] = NB.pick_150(order, order2, m, sd_, NB.SECOND_SET)
                 j += 1
             else:
                 lab = "20-max" if ns_ == 1 else f"20-max {k + 1}"
@@ -1514,7 +1512,7 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
                 not in ("", "auto") else 150
             if n_req > NB.SMALL_SET:
                 lab, sd_ = "150", f"{seed}|150|0"
-                pile["picks"][lab] = NB.pick_fixed_shares(order, n_req, random.Random(sd_))
+                pile["picks"][lab] = NB.pick_150(order, order2, n_req, sd_, NB.SECOND_SET)
             else:
                 lab, sd_ = "20-max", f"{seed}|20|0"
                 pile["picks"][lab] = NB.pick_highest(order, score_p, n_req,
@@ -1612,7 +1610,9 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
                         f"{top[0]} {top[1]}, projected "
                         f"{sum(lu.metrics['score'] for lu in lus) / len(lus):.1f} avg, "
                         f"${sum(lu.metrics['left'] for lu in lus) / len(lus):.0f} left avg; "
-                        + ("random in fixed shares by QB" if n > NB.SMALL_SET
+                        + ((f"{sum(1 for lu in lus if any(normalize_name(p.name) in set(named) for p in lu.players))} hold a lead back off your sheet; "
+                            if (named and n > NB.SMALL_SET) else "")
+                           + "random in fixed shares by QB" if n > NB.SMALL_SET
                            else f"highest projected of {NB.SEED_WORTH:,} drawn at random")
                         + f" (seed {sd}).")
             continue
@@ -1693,6 +1693,11 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
     if pile_mode:
         bits.append(f"PILE BUILD (Dec 5): {len(pile['order']):,} lineups after the "
                     f"eight-step list, {len(pile['draws'])} draws")
+        bits.append((f"second set: {NB.SECOND_SET} of a 150 with "
+                     + ", ".join(obj[x].name.strip() for x in named))
+                    if (NB.SECOND_SET and pile["order2"]) else
+                    "second set: nobody named, every lineup from your pool"
+                    if NB.SECOND_SET else "second set off")
     else:
         bits.append("QB+3 on up to "
                     + ", ".join(f"{m['qb3Allowed']} of {m['n']}" for m in set_meta.values())
@@ -1733,8 +1738,14 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
                         L["A"], key=lambda x: (L["rank"][x], x))],
                     "threeMostOwnedAt7500": [nm_(x) for x in L["exp_order"]],
                     "setSeeds": pile["seeds"], "seedWorth": NB.SEED_WORTH,
+                    "secondSet": NB.SECOND_SET,
+                    "namedBacks": [nm_(x) for x in named],
+                    "secondPile": len(pile["order2"]),
+                    "secondPileFingerprint": (NB.fingerprint(pile["order2"])
+                                              if pile["order2"] else None),
                     "fileLineups": len(file_lus9)}
-    settings = {"build": NB.PILE_SPEC if pile_mode else NB.SPEC,
+    settings = {"build": (NB.PILE_SPEC + (f"+second{NB.SECOND_SET}" if NB.SECOND_SET else "")
+                          if pile_mode else NB.SPEC),
                 "pile": pile_log, "format": "classic", "seed": seed,
                 # "first" from 11-9 on; builds before that (the 11-8 main
                 # slate, week 9) were DST-last and carry no dstRule key.

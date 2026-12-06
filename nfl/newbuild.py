@@ -98,6 +98,9 @@ SMALL_SET = 20                     # a contest of 20 entries or fewer gets its o
 MIN_PROJ = 2.0
 
 
+SKILL = ("RB", "WR", "TE")
+
+
 def per_qb(q):
     return max(1400, 160 * q)
 
@@ -199,12 +202,16 @@ def qb_quotas(P, elig, n, nqb, alpha=ALPHA, vt_range=None):
 
 
 def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_PROJ,
-             dst_first=None, npc_ok=(1, 2), as_drawn=False):
+             dst_first=None, npc_ok=(1, 2), as_drawn=False, open_set=None):
     """-> {sorted name tuple: (score, qb, npc)}, attempts made.
 
     `as_drawn` (Dec 5, the pile build): the draw before the keep rules. Only
     the salary left and, when `npc_ok` is given, the stack size are tested;
     in_ranges is not applied. The random calls and their order do not move.
+
+    `open_set` (Dec 6, the second set): RB/WR/TE outside `elig` that may be
+    drawn, one a lineup at most. None or empty: every pool is the pool it was
+    and no random call moves.
 
     `npc_ok` is which stack sizes are kept ((3,) for the QB+3 draw). With
     R["left"] = (0, 400) this is the build as it has run since Nov 9."""
@@ -212,7 +219,9 @@ def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_P
     dst_first = DST_FIRST if dst_first is None else dst_first
     W = lambda n: P[n]["proj"] ** 2
     by_pos = collections.defaultdict(list)
-    for n in sorted(elig):
+    OUTS = frozenset(x for x in (open_set or ()) if x in P and x not in elig
+                     and P[x]["pos"] in SKILL and P[x]["proj"] >= min_proj)
+    for n in sorted(set(elig) | OUTS):
         if n in P and P[n]["proj"] >= min_proj:
             by_pos[P[n]["pos"]].append(n)
     minsal = {pos: min(P[n]["sal"] for n in v) for pos, v in by_pos.items()}
@@ -221,13 +230,16 @@ def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_P
     left_lo = R["left"][0]              # every slot leaves room for the floor
     last_lo = SALARY_CAP - R["left"][1]
 
-    def wsample(pool, k):
+    def wsample(pool, k, nout=0):
         out, pool = [], list(pool)
         while pool and len(out) < k:
             pick = rng.choices(pool, [W(n) for n in pool])[0]
             out.append(pick)
             pool.remove(pick)
-        return out
+            if OUTS and pick in OUTS:          # one outside player a lineup
+                nout += 1
+                pool = [n for n in pool if n not in OUTS]
+        return out, nout
 
     cands, tries = {}, 0
     for qb, q in sorted(quota.items()):
@@ -235,12 +247,16 @@ def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_P
         pcs_pool = [n for n in by_pos["WR"] + by_pos["TE"] if P[n]["team"] == T]
         bb_pool = [n for n in by_pos["RB"] + by_pos["WR"] + by_pos["TE"]
                    if P[n]["team"] == O]
+        bb_in = [n for n in bb_pool if n not in OUTS] if OUTS else bb_pool
         for _ in range(per_qb(q)):
             tries += 1
             s = rng.choices(sizes, sw)[0]
             s = min(s, len(pcs_pool))
-            picked = wsample(pcs_pool, s) + (wsample(bb_pool, 1)
-                                             if (bb_pool and rng.random() < p_bb) else [])
+            picked, nout = wsample(pcs_pool, s)
+            bbp = bb_pool if not nout else bb_in
+            if bbp and rng.random() < p_bb:
+                b_, nout = wsample(bbp, 1, nout)
+                picked = picked + b_
             need = {"RB": 2, "WR": 3, "TE": 1}
             flex = rng.choices(list(FLEX_W), list(FLEX_W.values()))[0]
             need[flex] += 1
@@ -282,6 +298,8 @@ def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_P
                         and not (pos == "RB" and P[n]["team"] == T)
                         and not (pos == "DST" and P[n]["opp"] in off_teams)
                         and not (dst_opp is not None and P[n]["team"] == dst_opp)]
+                if OUTS and nout:
+                    pool = [n for n in pool if n not in OUTS]
                 if not pool:
                     ok = False
                     break
@@ -289,6 +307,8 @@ def generate(P, elig, quota, rng, R, p_bb=P_BB, stack_probs=None, min_proj=MIN_P
                 lineup.append(pick)
                 chosen.add(pick)
                 used += P[pick]["sal"]
+                if OUTS and pick in OUTS:
+                    nout = 1
             if not ok:
                 continue
             key = tuple(sorted(lineup))
@@ -490,16 +510,20 @@ PILE_TARGET = 100000        # lineups the list must leave
 MAX_DRAWS = 150
 GAMES_FIRST = 5; STAR_PRICE = 7500; FILE_TOP = 40; BREAKERS_MIN = 2; LT5_MAX = 3; EXP_TOP = 3; EXP_MAX = 1
 SEED_WORTH = 8000           # a 20: the highest projected of this many drawn at random
+# The second set (Open Seat report 12-05; the owner turned it on, Dec 6): 20 of a
+# 150 hold a clear lead back the market likes who is not on the sheet. A lean,
+# not a pass. 0 = off = the Dec 5 build, lineup for lineup.
+SECOND_SET = 20
+SECOND_OWN = 5.0            # a named back is projected this % owned or more
+LEAD_GAP = 0.60             # the next RB of his team projects this share of him or less
 STEPS = ("G", "ST", "B1", "R", "P", "U5", "S", "WR1")
 STEP_TEXT = {"G": "QB outside the first five games", "ST": "no player at $7,500+", "B1": "one catcher and nobody from the other side", "R": "an RB of the QB's team", "P": "fewer than two could-be-breakers",
              "U5": "four or more under 5% projected", "S": "two or more of the three most owned at $7,500+", "WR1": "no could-be-breaker WR/TE in the QB's game"}
-SKILL = ("RB", "WR", "TE")
-
-
-def draw_as_drawn(P, elig, quota, seed, R):
-    """one seed of the live draw, as drawn: the first draw whole, plus the QB+3 draw's lineups with exactly three catchers that the first did not make"""
-    a, t1 = generate(P, elig, quota, random.Random(seed), R, as_drawn=True, npc_ok=None)
-    b, t2 = generate(P, elig, quota, random.Random(f"{seed}|qb3"), R, stack_probs={3: 1.0}, npc_ok=(3,), as_drawn=True); n1 = len(a); add = 0
+def draw_as_drawn(P, elig, quota, seed, R, open_set=None):
+    """one seed of the live draw, as drawn: the first draw whole, plus the QB+3 draw's lineups with exactly three catchers that the first did not make.
+    open_set: the switch's named backs (the second pile's draw); None = the 12-05 draw"""
+    a, t1 = generate(P, elig, quota, random.Random(seed), R, as_drawn=True, npc_ok=None, open_set=open_set)
+    b, t2 = generate(P, elig, quota, random.Random(f"{seed}|qb3"), R, stack_probs={3: 1.0}, npc_ok=(3,), as_drawn=True, open_set=open_set); n1 = len(a); add = 0
     for k, v in b.items():
         if k not in a: a[k] = v; add += 1
     return a, n1, add, t1 + t2
@@ -579,6 +603,43 @@ def build_pile(P, elig, quota, R, L, seed=0, target=PILE_TARGET, max_draws=MAX_D
     finally:
         if pool_: pool_.close(); pool_.join()
     order = sorted(pile, key=lambda k: (pile[k], k)); return order, pile, draws
+def named_backs(P, pool, removed=()):
+    """the switch's players, and the 'tell me before lock' line: RBs who are not in the typed pool and not scratched, projected MIN_PROJ+ points and
+    SECOND_OWN%+ owned, and their team's clear lead back (the team's highest projected RB; the team's next RB projects LEAD_GAP of him or less, or there is
+    no other RB of the team projected above 0; ties by name) -> sorted names.  No pool typed: nobody (the whole board is eligible already)."""
+    if not pool: return []
+    removed = set(removed); by = collections.defaultdict(list)
+    for x in sorted((x for x in P if P[x]["pos"] == "RB" and P[x]["proj"] > 0), key=lambda x: (-P[x]["proj"], x)): by[P[x]["team"]].append(x)
+    lead = {v[0] for v in by.values() if len(v) == 1 or P[v[1]]["proj"] <= LEAD_GAP * P[v[0]]["proj"]}
+    return sorted(x for x in lead if x not in pool and x not in removed and P[x]["proj"] >= MIN_PROJ and P[x]["pown"] >= SECOND_OWN)
+def _init2(P, elig, quota, R, L, named): _W.update(P=P, elig=elig, quota=quota, R=R, L=L, named=frozenset(named))
+def _one2(seed):
+    """one seed of the second pile: the same two draws with the named backs allowed in, the list on them, and only the lineups that hold a named back
+    -> (seed, lineups drawn, of them holding a named back, [those the list keeps])"""
+    P, L, ns = _W["P"], _W["L"], _W["named"]; a, n1, add, tries = draw_as_drawn(P, _W["elig"], _W["quota"], seed, _W["R"], open_set=ns); hold = [k for k in a if any(x in ns for x in k)]
+    return seed, len(a), len(hold), [k for k in hold if not list_break(k, P, L)]
+def build_second(P, elig, quota, R, L, named, seeds, jobs=1):
+    """the second pile: for every seed the pile used, _one2; each different lineup once -> (lineups sorted by QB then names, the counts of every draw).
+    Nobody named: empty, and the build is the 12-05 build."""
+    named = [x for x in named if x in P and x not in elig]; seeds = list(seeds)
+    if not named or not seeds: return [], []
+    if jobs > 1:
+        import multiprocessing as mp
+        with mp.Pool(jobs, initializer=_init2, initargs=(P, elig, quota, R, L, named)) as pool_: res = pool_.map(_one2, seeds)
+    else: _init2(P, elig, quota, R, L, named); res = [_one2(sd) for sd in seeds]
+    pile2 = {}; draws2 = []
+    for sd, n, h, kept in sorted(res):
+        new = 0
+        for k in kept:
+            if k not in pile2: pile2[k] = next(x for x in k if P[x]["pos"] == "QB"); new += 1
+        draws2.append(dict(seed=sd, drawn=n, holding_a_named_back=h, kept_by_the_list=len(kept), new_to_the_second_pile=new, second_pile=len(pile2)))
+    return sorted(pile2, key=lambda k: (pile2[k], k)), draws2
+def pick_150(order, order2, m, sd, second=0):
+    """a contest of more than 20 entries; sd = f"{seed}|150|{j}".  Switch off, or no named back on the slate: pick_fixed_shares(order, m), the 12-05 set.
+    Switch on: m - k from the pile the same way, then k drawn at random from the second pile (k = second x m / 150 rounded, at most the second pile)"""
+    k = min(len(order2), int(round(second * m / 150.0))) if (second > 0 and order2) else 0
+    ch = pick_fixed_shares(order, m - k, random.Random(sd))
+    return ch + (random.Random(f"{sd}|second").sample(list(order2), k) if k else [])
 def pick_fixed_shares(order, m, rng):
     """the 150: `order` is the pile sorted by QB, then by the nine names; every (n / m)-th lineup from a random start, so each QB holds his share of the pile"""
     n = len(order)

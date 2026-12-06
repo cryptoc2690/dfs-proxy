@@ -77,8 +77,22 @@ pick.
   next RB at 60% of his projection or less. It changes no lineup (Open Seat
   report 12-05: an open seat spread through the draw does not pass; the three
   misses a rule names were such backs).
-- **Not in it:** the second set of 20 with a named lead back (`SECOND_SET`, a
-  lean, waiting on the owner); the TE-dollars cut (shadow S84).
+- **The second set (Dec 6, the owner turned it on; `SECOND_SET = 20`).** From
+  the Open Seat handover (`analysis/handover_12-05_open_seat/`), functions
+  copied unedited and proved against its script (the same pile, the same second
+  pile, every contest pick for pick; with nobody named the upload is the Dec 5
+  upload byte for byte). A named back = an RB not on the sheet and not
+  scratched, projected 2+ points and 5%+ owned, his team's highest projected RB
+  with the next RB at 60% of him or less. The pile is built as before. Then the
+  same draws run again with the named backs allowed in (one a lineup, a fill
+  seat or the bring-back), the same list, and only lineups holding one are
+  kept. A 150 is 130 from the pile plus 20 at random from that second pile, as
+  its last 20 entries. A 20-max never changes. **A lean, not a pass** (backtest:
+  a top 50 in a season 81.3% against 77.7%, a top 5 14.5% against 13.3%; it
+  fails the middle-slate line; nine backs on six slates). `SECOND_SET = 0`
+  turns it off. Logged: `build` `pile-2026-12-05+second20`, `pile.namedBacks`,
+  `pile.secondPile`, `pile.secondPileFingerprint`.
+- **Not in it:** the TE-dollars cut (shadow S84).
 
 **Small slates and QB+3, Nov 24 — read before reviewing Thanksgiving.** From
 the analysis chat's Shapes Build List 11-24. Both pieces are ported line for
