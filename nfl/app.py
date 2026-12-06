@@ -1214,6 +1214,43 @@ def run_build(proj_text, field_text="", dk_text="", options=None,
     return res
 
 
+def _dk_price_tag(missed, dk_text, dk, matched_keys):
+    """Names that differ between Stokastic and DraftKings ("Eli Mitchell" /
+    "Elijah Mitchell"). A projected player with no DK name is matched to the
+    ONE DK player nobody matched by name, on his team, at his position and his
+    salary, with his last name. Anything less certain is left unmatched.
+    -> [(projection name, DK name)], {DK-spelling key: projection key}.
+    Adds the projection's spelling to dk["pool"] as a second key."""
+    rows, hdr = [], None
+    for r in csv.reader(io.StringIO((dk_text or "").lstrip("\ufeff"))):
+        cells = [(c or "").strip() for c in r]
+        if hdr is None:
+            if "Name + ID" in cells and "TeamAbbrev" in cells and "Salary" in cells:
+                hdr = {h: cells.index(h) for h in ("Position", "Name", "Salary",
+                                                   "TeamAbbrev") if h in cells}
+            continue
+        if len(hdr) < 4 or len(cells) <= max(hdr.values()):
+            continue
+        nm = cells[hdr["Name"]]
+        if nm:
+            rows.append((normalize_name(nm), nm, cells[hdr["Position"]].upper(),
+                         cells[hdr["TeamAbbrev"]].upper(),
+                         _f(cells[hdr["Salary"]])))
+    free = [t for t in rows if t[0] not in matched_keys and dk["pool"].get(t[0], {}).get("dk_id")]
+    last = lambda k: (k.split() or [""])[-1]
+    made, fixes = [], {}
+    for p in missed:
+        pk = normalize_name(p.name)
+        pos = "DST" if p.pos in ("DST", "D", "DEF") else p.pos
+        c = [t for t in free if t[3] == (p.team or "").upper() and t[2] == pos
+             and t[4] == p.salary and last(t[0]) == last(pk)]
+        if len(c) == 1 and c[0][0] not in fixes:
+            dk["pool"][pk] = dk["pool"][c[0][0]]
+            fixes[c[0][0]] = pk
+            made.append((p.name.strip(), c[0][1]))
+    return made, fixes
+
+
 def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
               proj_text, field_text, linestar_text, size_of):
     """Main slate, Stage 3 spec (newbuild.py). See README "Main slate"."""
@@ -1250,6 +1287,7 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
                     f"about 900. The ranges are on projected ownership, so check "
                     f"which column was read.")
 
+    name_fixes = {}
     if dk:
         if not dk.get("pool"):
             return {"error": f"The DK file has {len(dk['entries'])} entry rows but no "
@@ -1258,6 +1296,21 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
         st = _dk_state(dk_text)
         on_slate = [p for p in players if not st["teams"] or p.team in st["teams"]]
         hit, miss, _nc = _attach_dk_ids(on_slate, dk)
+        name_fixes = {}
+        if miss:
+            # Never allowed to stop a build: on any fault the names stay unmatched.
+            try:
+                mset = set(miss)
+                made, name_fixes = _dk_price_tag(
+                    [p for p in on_slate if p.name in mset], dk_text, dk,
+                    {normalize_name(p.name) for p in on_slate if p.name not in mset})
+                if made:
+                    hit, miss, _nc = _attach_dk_ids(on_slate, dk)
+                    say("info", "Same player, two spellings (matched by team, "
+                                "position, salary and last name): " + "; ".join(
+                                    f"{a_} = DK's {b_}" for a_, b_ in made))
+            except Exception:
+                name_fixes = {}
         live_miss = [p.name.strip() for p in on_slate if p.name in miss and p.proj >= NB.MIN_PROJ]
         if live_miss:
             say("warn", f"{len(live_miss)} projected player(s) have no DK match by name "
@@ -1336,14 +1389,20 @@ def _run_main(players, rep, dk, dk_text, contests, skipped, big, small, o,
             say("warn", "No LineStar game total for " + ", ".join(no_tot)
                         + " — their QBs are not held to the game-total range.")
 
+    import difflib
+    nf = name_fixes
     pool = read_sharp(o.get("pool") or "") | read_sharp(o.get("cores") or "")
+    pool = {nf.get(x, x) for x in pool}          # a sheet typed with DK's spelling
     known = set(P)
     missed = sorted(pool - known)
     if missed:
+        def hint(x):
+            c = difflib.get_close_matches(x, known, n=1, cutoff=0.8)
+            return f"{x} (did you mean {obj[c[0]].name.strip()}?)" if c else x
         say("warn", f"{len(missed)} name(s) on your sheet match no player on this "
-                    f"slate and were ignored: " + ", ".join(missed[:12])
+                    f"slate and were ignored: " + ", ".join(hint(x) for x in missed[:12])
                     + ". Check the spelling, or they are not playing.")
-    removed = read_sharp(o.get("remove") or "")
+    removed = {nf.get(x, x) for x in read_sharp(o.get("remove") or "")}
     rem_missing = sorted(removed - known)
     if rem_missing:
         say("warn", "Not on this slate, so NOT removed: " + ", ".join(rem_missing))
