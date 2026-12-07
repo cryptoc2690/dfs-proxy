@@ -72,6 +72,7 @@ Standings the data chat is missing: 11-27 DEN@PIT (all three contests), 11-29 LV
   - **Built 12-06: the second set is ON (`SECOND_SET = 20`).** 130 from the pile plus 20 holding a named lead back; nobody named = the Dec 5 build byte for byte. Proved against the Open Seat handover script (pile, second pile and every contest pick for pick). A lean: grade it on new slates (the data chat's S92).
   - The data chat asks: were Stevenson (11-29), Warren (11-1) and Javonte Williams (10-4) left off the sheet on purpose, or not seen?
 - **Built 12-06:** names spelled two ways by Stokastic and DraftKings are matched (team, position, salary, last name); a sheet name that matches nobody gets a did-you-mean. The page was cleaned up to match the pile build (caps and minimum boxes hidden on a main slate, one fallback tick box, the steps in plain words, the results header as a list).
+- **12-06, the first live slate of the pile build (owner's read, 12-07):** the mini-MAX got the money back; the 20-maxes lost nearly all of it, each sitting on one weak QB. **The owner wants a different 20-max pick.** Prompt: `NFL_12-06_Review_And_The_20-Max_Pick_Prompt_12-07.md` (grade 12-06, then picks that keep the 20 spread over QBs). Nothing built yet. Also open: `NFL_Sheet_Or_Sheet_Plus_YouTube_Prompt_12-06.md` (do the YouTube tier adds help the pool).
 - **Marked cores:** the three together cleared on the season yardstick but all of it was September (shadow S47: three marks in 40% of the set).
 
 ## Not covered
