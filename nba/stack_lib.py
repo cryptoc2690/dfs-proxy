@@ -1,4 +1,38 @@
-"""The stack, from a night's files, tenth handover folder (NBA LineStar By Slate Size Report 12-05): the ninth handover's file with ONE new switch
+"""The stack, from a night's files, twelfth handover folder (NBA What Kind Of Night Is Tonight Deep Dive Report 12-07): the eleventh handover's file
+with ONE new step, the night kind (switch 18).  Nothing else changes: with switch 18 off it is the eleventh handover lineup for lineup, and with
+switch 17 off as well it is the tenth handover pick for pick (both checked on all 45 nights by Prototype/kind/h12_same.py).  No new input.
+
+  NEW (switch 18, sw_night_kind, ON).  Before the pile is made the build names tonight's kind, from files it already reads:
+    no_chop      the chop decision says no chop tonight (the player the plain chop would take most is 50% owned or more).
+                 The build: the passing lineups as the file has them.  Unchanged from the tenth handover.
+    chop_moved   the chop runs AND the core has been moved off the file's most-used player: the player in the most lineups of the file is one
+                 of the file's two core players and switch 6 (the one-core rule) or switch 10 (the chalk rule) took him out of the core.
+                 The build: the chop at two and three seats together (switch 17's three-seat lineups join the pile), on seats3_min_games (5)
+                 games or more.
+    chop_plain   the chop runs and the core has not been moved off the file's most-used player.
+                 The build: the chop at two seats.  Unchanged from the tenth handover.
+  kind_seats3 = the kinds whose build adds the three-seat lineups (as shipped: chop_moved only).
+  Night.night_kind() = the kind.  kind_note(night) = one line for the notes, every night: "TONIGHT: tonight is X, so the build is Y".
+  kind_log(night) = the same facts for counts.json (night_kind).  stack.py writes both.
+
+The eleventh handover's own notes follow, unchanged.
+
+The eleventh handover folder (NBA Learn The Swap From The Winners Deep Dive Report 12-07): the tenth handover's file
+with ONE new switch.  Nothing else changes: with switch 17 off it makes the tenth handover's lineups pick for pick (checked on all 45 nights by
+Prototype/mk/h11_same.py).  It reads the same files; no new input.
+
+  NEW (switch 17, sw_seats3, ON).  On a night the chop runs, on a slate of seats3_min_games (5) games or more (up to seats3_max_games, None = no
+  top): after every passing lineup has been chopped at two seats, every passing lineup is chopped again at THREE seats (the same chop: the
+  lineup's most-used player who can be changed goes out for the next player down the list who fits, three times over) and those lineups join
+  the pile AFTER the two-seat lineups, in passing order.  The same eight players are kept once (the first), so a three-seat lineup that is
+  already in the pile is not added.  Then the cuts (switches 3, 8, 9) and the picks, unchanged, on the larger pile.
+  A night with no chop (the chop decision) is not changed.  A slate under the line is not changed.
+  seats3_note(night) = one line for the notes, every night: whether the three-seat lineups joined the pile tonight, how many, or why not.
+  stack.py writes it into the notes (THREE SEATS: ...) and the same facts into counts.json (three_seats_tonight).
+
+The tenth handover's own notes follow, unchanged.
+
+The tenth handover folder (NBA LineStar By Slate Size Report 12-05): the ninth handover's file with ONE new switch
 and one old switch turned on.  Nothing else changes: with switch 16 off and switch 9 off it makes the ninth handover's lineups pick for pick, and with
 no LineStar file (or with switches 8 and 9 off) it makes the ninth handover's build with the LineStar cuts off, lineup for lineup (checked on all 43
 nights by Prototype/ls10/h10_same.py).  It reads the same files; no new input.
@@ -121,6 +155,9 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
  14. sw_low_pick     OFF.  the same condition at the pick only (the mini-MAX's 150 spread among the pile lineups that pass).
  15. sw_bench_hold   ON.   at the pick: the mini-MAX's 150 hold lineups with two or more players not starting in no larger a share than the pile.
  16. sw_ls_size      ON.   each LineStar cut only on its slate sizes: the gap cut on 5 games or more, the Consistency cut on every slate size.
+ 17. sw_seats3       ON.   on a night the chop runs, on 5 games or more: the chop's three-seat lineups join its two-seat lineups in the pile.
+ 18. sw_night_kind   ON.   the night kind: switch 17's three-seat lineups join the pile only on a chop night with the core moved off the file's
+                     most-used player (kind_seats3).  Off = the eleventh handover (switch 17 by slate size alone).
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -213,8 +250,18 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              ls_min_games=5,     #     the gap cut: a slate of this many games or more (the line: on the 43 nights off under 5 wins, on under 5 is a trade, 6 to 8 do next to nothing)
              ls_max_games=None,  #     the gap cut: and this many games or fewer (None = no top)
              ls_cons_min_games=0,   #  the Consistency cut: a slate of this many games or more (0 = every slate size, as handed over; 5 = only where the gap cut is made)
-             ls_cons_max_games=None)  # the Consistency cut: and this many games or fewer (None = no top; 4 = small slates only)
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size')
+             ls_cons_max_games=None,  # the Consistency cut: and this many games or fewer (None = no top; 4 = small slates only)
+             # ---- the eleventh handover (Dec 7, Learn The Swap From The Winners): the chop's three-seat lineups join its two-seat lineups.  Reads the same files.
+             sw_seats3=True,     # 17. ON.  on a night the chop runs, every passing lineup is also chopped at three seats and those lineups join the pile after the
+                                 #     two-seat ones (the same eight kept once); then the cuts and the picks as before.  Off = the tenth handover's pile
+             seats3_min_games=5, #     only on a slate of this many games or more (0 = every slate size)
+             seats3_max_games=None,  # and this many games or fewer (None = no top)
+             # ---- the twelfth handover (Dec 7, What Kind Of Night Is Tonight): the night kind.  Reads the same files.
+             sw_night_kind=True,  # 18. ON.  the build names tonight's kind (Night.night_kind) and the three-seat lineups of switch 17 join the pile only on the
+                                  #     kinds listed in kind_seats3.  Off = the eleventh handover (the three-seat lineups by slate size alone)
+             kind_seats3=('chop_moved',))  # the kinds whose build is the chop at two and three seats together: 'chop_moved' = the chop runs and the core has
+                                  #     been moved off the file's most-used player.  ('chop_moved', 'chop_plain') = every chop night = the eleventh handover
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind')
 LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
@@ -615,7 +662,7 @@ class Night:
         return ''
     def pile(self):
         """The pile: the parts (see _parts_pile), then the cuts of switches 3 and 5, then the LineStar cuts (switches 8 and 9, each on its slate sizes by switch 16)."""
-        R = self.R; out = self._parts_pile(); self.pile_before_cuts = len(out); self.cuts = []; self.not_applied = [x for x in self.not_applied if x[0] in ('none_beyond', 'chalk_core', 'depth_step', 'low_minutes')]
+        R = self.R; out = self._parts_pile(final=True); self.pile_before_cuts = len(out); self.cuts = []; self.not_applied = [x for x in self.not_applied if x[0] in ('none_beyond', 'chalk_core', 'depth_step', 'low_minutes')]
         if R['sw_threes'] and [p for p, _ in self.parts] != ['file']:    # switch 3 (a night with no chop holds only file lineups, which all pass)
             T3 = self.file_threes(); out = self._cut(out, [sum(1 for t in itertools.combinations(sorted(lu), 3) if t not in T3) <= R['threes_max'] for lu in out], 'threes')
         if R['sw_top_half'] and out:                                     # switch 5
@@ -633,17 +680,40 @@ class Night:
             v = [sum((self.CONS[i] if self.CONS[i] is not None else dflt) for i in lu) for lu in out]; sv = sorted(v); line = sv[max(0, min(len(sv) - 1, int(round(R['ls_cons_keep'] * len(sv))) - 1))]
             out = self._cut(out, [x <= line for x in v], 'ls_cons')
         return out
-    def _parts_pile(self):
+    def seats3_why(self):
+        """switch 17: '' when the chop's three-seat lineups may join the pile on tonight's slate size, the words saying why not when they may not,
+        None when the switch is off"""
+        R = self.R0; g = self.games
+        if not R.get('sw_seats3'): return None
+        lo, hi = R.get('seats3_min_games'), R.get('seats3_max_games')
+        if lo is not None and g < lo: return f'{g} games is under the {lo}-game line'
+        if hi is not None and g > hi: return f'{g} games is over the {hi}-game top'
+        if R.get('sw_night_kind') and self.night_kind() not in tuple(R.get('kind_seats3') or ()): return "the core has not been moved off the file's most-used player tonight"
+        return ''
+    def night_kind(self):
+        """switch 18: tonight's kind, read before lock from the files the build already has (the lineup file, the projections file, the box-score inputs):
+          'no_chop'     the chop decision says no chop tonight;
+          'chop_moved'  the chop runs and the core has been moved off the file's most-used player (the player in the most lineups of the file is one of the
+                        file's two core players, and the one-core rule or the chalk rule took him out of the core);
+          'chop_plain'  the chop runs and the core has not been moved off the file's most-used player."""
+        if self.chop_off(): return 'no_chop'
+        moved = [k for k in self.file_core if k not in self.core_keys]
+        return 'chop_moved' if (self.used and self.used[0] in moved) else 'chop_plain'
+    def _parts_pile(self, final=False):
         """The pile before any cut, in the order of RULES['piles']: for each part in turn, every passing lineup in file order ('file' as it is, 'one' with one seat
-        changed, 'chop' with two); a lineup that cannot be changed is left out of that part; the same eight players are kept once (the first).
+        changed, 'chop' with two, 'chop3' with three); a lineup that cannot be changed is left out of that part; the same eight players are kept once (the first).
+        final=True is the call pile() makes: only then does switch 17 add 'chop3' after 'chop' (a night the chop runs, on its slate sizes).  Every count the
+        night makes while it is read (the depth step, the core move, the low-minutes rule: each asks how many lineups the pile would hold) is made with
+        final=False, on the two-seat pile, exactly as in the tenth handover: the three-seat lineups never change one of those decisions.
         self.twin[k] = for pile lineup k, the passing lineup it came from (its number among the passing lineups)."""
         R = self.R; parts = list(R['piles'])
         if self.chop_off(): parts = ['file']
+        elif final and self.seats3_why() == '' and 'chop' in parts and 'chop3' not in parts: parts.append('chop3')       # switch 17: three seats too, after the two-seat lineups
         seen = set(); out = []; self.twin = []; self.no_chop = 0; self.same = 0; self.parts = []
         for part in parts:
             n0 = len(out)
             for n_, lu in enumerate(self.passing):
-                r = lu if part == 'file' else self.chop(lu, 1 if part == 'one' else 2)
+                r = lu if part == 'file' else self.chop(lu, 1 if part == 'one' else 3 if part == 'chop3' else 2)
                 if r is None: self.no_chop += 1; continue
                 k = frozenset(r)
                 if k in seen: self.same += 1; continue
@@ -837,6 +907,36 @@ def linestar_note(night):
         elif str(c[3]).startswith('not made'): out.append(f"{on} NOT MADE: it would leave {left.get(n, 'too few')} lineups, under {mp}, so the pile stays at {c[1]}")
         else: out.append(f'{on} MADE: the pile goes from {c[1]} lineups to {c[2]} (switch {sw})')
     return head + '. '.join(out)
+def kind_log(night):
+    """switch 18, for counts.json (read it after night.pile()): tonight's kind, how it was read, and the build that kind gets"""
+    R0 = night.R0; k = night.night_kind(); P = night.plain(); t = P.most_removed(); nm = lambda key: night.P[key]['name']; p = dict(night.parts); three = 'chop3' in p
+    moved = [x for x in night.file_core if x not in night.core_keys]; mu = night.used[0] if night.used else None
+    words = {'no_chop': 'a no-chop night', 'chop_moved': "a chop night with the core moved off the file's most-used player", 'chop_plain': "a chop night with the core not moved off the file's most-used player"}[k]
+    build = 'the passing lineups as the file has them, no chop' if k == 'no_chop' else 'the chop at two and three seats together' if three else 'the chop at two seats'
+    return dict(switch_on=bool(R0.get('sw_night_kind')), kind=k, kind_words=words, build=build, games=night.games, chop_tonight=(k != 'no_chop'), most_used_player=(nm(mu) if mu is not None else None),
+                file_core=[nm(x) for x in night.file_core], core_tonight=[nm(x) for x in night.core_keys], core_moved_off=[nm(x) for x in moved], chop_would_take_most=(P.NAME[t] if t is not None else None),
+                his_projected_owned=(round(P.OWN[t], 1) if t is not None else None), three_seat_kinds=list(R0.get('kind_seats3') or ()), three_seats_added=three)
+def kind_note(night):
+    """one line for the notes, every night (read it after night.pile()): tonight is X, so the build is Y"""
+    L = kind_log(night); k = L['kind']
+    if k == 'no_chop': x = f"a no-chop night (the player the chop would take most, {L['chop_would_take_most']}, is projected {L['his_projected_owned']}% owned)"
+    elif k == 'chop_moved': x = f"a chop night with the core moved off the file's most-used player ({L['most_used_player']})"
+    else: x = f"a chop night with the core not moved off the file's most-used player ({L['most_used_player']})"
+    y = L['build']
+    if k == 'chop_moved' and not L['three_seats_added']: why = night.seats3_why(); y += f" (the three-seat lineups are not added: {why or 'switch 17 is off'})"
+    return f'TONIGHT: tonight is {x}, so the build is {y}' + ('' if L['switch_on'] else ' (the night-kind switch, 18, is off: the three-seat lineups go by slate size alone)')
+def seats3_log(night):
+    """switch 17, for counts.json (read it after night.pile()): whether the three-seat lineups joined the pile tonight and how many"""
+    R0 = night.R0; p = dict(night.parts); why = night.seats3_why(); chop = not night.chop_off()
+    return dict(switch_on=bool(R0.get('sw_seats3')), games=night.games, games_line=[R0.get('seats3_min_games'), R0.get('seats3_max_games')], chop_tonight=chop, added_tonight='chop3' in p,
+                two_seat_lineups=p.get('chop', 0), three_seat_lineups_added=p.get('chop3', 0), not_added_because=(None if 'chop3' in p else 'the switch is off' if why is None else 'no chop tonight' if not chop else why or None))
+def seats3_note(night):
+    """one line for the notes (read it after night.pile()): whether the chop's three-seat lineups joined the pile tonight, how many, and why or why not"""
+    L = seats3_log(night); lo, hi = L['games_line']; on = 'on ' + (f'{lo} games or more' if lo else 'every slate size') + (f', up to {hi}' if hi is not None else ''); head = f"THREE SEATS: {night.games} games tonight. "
+    if not L['switch_on']: return head + 'The switch (17) is off: the pile holds the two-seat chop only'
+    if not L['chop_tonight']: return head + f'The three-seat lineups ({on}) NOT ADDED: no chop tonight (the chop decision)'
+    if not L['added_tonight']: return head + f"The three-seat lineups ({on}) NOT ADDED: {L['not_added_because']} (switch 17)"
+    return head + f"The three-seat lineups ({on}) ADDED: {L['three_seat_lineups_added']} lineups with three seats changed joined the {L['two_seat_lineups']} with two, before the cuts (switch 17)"
 def next_tip(tips, t):
     """the first tip time after minute t (None if every game has tipped)"""
     later = sorted({v for v in tips if v is not None and v > t}); return later[0] if later else None

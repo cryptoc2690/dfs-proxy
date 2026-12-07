@@ -338,6 +338,8 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
                      f"Chop 4, replacement within {night.R['chop_within']} points. "
                      f"Most-removed player: {who}."),
             "check", ("no chop: " if no_chop else "chop 4: ") + who)
+    say("info", SL.kind_note(night))         # twelfth handover: tonight's kind and its build
+    say("info", SL.seats3_note(night))
     for n, c in sorted(night.rule_rows.items()):
         say("info", f"Name matched: the lineup file writes {n}, the projections file "
                     f"{night.P[night.name_rule[SL.key(n)]]['name']}. {c} lineups kept.")
