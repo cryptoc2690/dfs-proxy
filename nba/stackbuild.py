@@ -342,6 +342,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     say("info", SL.seats3_note(night))
     say("info", SL.cap_note(night))          # thirteenth handover: the Ceiling cap
     say("info", SL.stand_note(night))        # fourteenth handover: the stand, protect both, the 20-entry sets
+    say("info", SL.minfloor_note(night))     # fifteenth handover: the minutes floor on 2-game slates
     say("info", SL.keep_note(night))
     say("info", SL.win20_note(night, pile))
     for n, c in sorted(night.rule_rows.items()):
