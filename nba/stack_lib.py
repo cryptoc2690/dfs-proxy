@@ -1,4 +1,49 @@
-"""The stack, from a night's files, twelfth handover folder (NBA What Kind Of Night Is Tonight Deep Dive Report 12-07): the eleventh handover's file
+"""The stack, from a night's files, fourteenth handover folder (Core, Chalk And The File, Dec 8, a back-and-forth with Cam): the thirteenth handover's file
+with THREE new switches, all ON.  The Ceiling cap (switch 19) is the thirteenth handover's, unchanged, and comes first.  With switches 20, 21 and 22 off it
+is the thirteenth handover lineup for lineup and pick for pick (checked on all 45 nights by Prototype/core8/h14_same.py).  No new input file: the stand
+reads the player record the build already takes (--record), switch 22 reads the Win% column of the lineup file the build already takes.
+
+  NEW (switch 20, sw_stand, ON).  The stand, the last step of the pile, AFTER the Ceiling cap (Night._stand_plan):
+    step 1: a pile lineup holding two or more players from beyond tonight's depth (Night.B40) is dropped;
+    step 2: a player from beyond the depth who FAILS the minutes read is held to stand_share (0.15) of the pile: lim = int(stand_share * the pile entering
+            step 2); the players over lim, most-held first (then the name); for each, his lineups are dropped from the END of the pile until lim are left;
+    the minutes read (Night.stand_fails): he passes only with stand_games (3) or more games in the record AND projected minutes (the projections file)
+            stand_minutes (3.0) or more over his season minutes a game; season minutes = the record's average points a game / its points a minute;
+    each step is made whole or not at all: a step that would leave fewer than min_pile (150) lineups is not made and the notes say so.
+    The order matters: both cuts stop at min_pile, so the Ceiling cap takes the room first on a small pile.
+  NEW (switch 21, sw_keep_both, ON).  Protect both, in Night.chop: on a night the core is still the lineup file's own two players (neither stepped down by
+    switch 6, moved off by switch 10, or changed any other way: Night.pair_unmoved), a passing lineup that holds BOTH is not chopped: it goes into the pile
+    as it is.  Nobody is forced in: a lineup with one of them is chopped as before.  Only the pile-building call is touched (the call most_removed makes to
+    read the night is not), so the chop decision and the night kind are what they were.
+  NEW (switch 22, sw_win20, ON).  The 20-entry sets only (draw20, win20_plan): each 20 is drawn at random, as before, but from the pile less its lowest
+    Win%: the pile lineups are ordered by the Win% the lineup file gives the file lineup each came from (highest first, ties in pile order), the first
+    max(win20_floor (40), round(win20_keep (0.80) * the pile)) are kept, in pile order, and the 20 are drawn from those.  The mini-MAX's 150 are picked from
+    the whole pile as before.  Not applied when the lineup file has no Win% column.
+  Night.stand_log = what the stand did tonight (set by Night.pile()).  stand_note(night), keep_note(night), win20_note(night, pile) = one line each for the
+  notes, every night ("THE STAND: ...", "PROTECT BOTH: ...", "20-ENTRY SETS: ...").  stand_log(night), keep_log(night), win20_log(night, pile) = the same
+  facts for counts.json (the_stand_tonight, protect_both_tonight, win20_tonight).  stack.py writes all of them.
+
+The thirteenth handover's own notes follow, unchanged.
+
+The thirteenth handover folder (NBA Dropping Dead Lineups By Ceiling Deep Dive Report 12-07): the twelfth handover's file
+with ONE new step, the Ceiling cap (switch 19).  Nothing else changes: with switch 19 off it is the twelfth handover lineup for lineup and pick for pick
+(checked on all 45 nights by Prototype/ceil/h13_same.py).  No new input: the Ceiling column of the projections file is already read (Night.CEILV).
+
+  NEW (switch 19, sw_ceil_cap, ON).  The last step of the pile, after every other cut and before the pick:
+    each pile lineup's total = its eight players' Ceilings (the projections file's Ceiling column) added;
+    the lineups with the HIGHEST totals are dropped: cap_share (0.30) of the pile, rounded down, counted from the top;
+    it never leaves fewer than min_pile (150) lineups: on a small pile it drops from the top only until min_pile are left;
+    two lineups with the same total: the one later in the pile stays;
+    not applied (the pile is left as it is and the notes say why) when the switch is off, when the pile holds min_pile lineups or fewer, or when a
+    player in a pile lineup has no Ceiling in tonight's projections file.
+  It is a drop only: the mini-MAX's 150 are spread, and each 20 drawn, from what is left, exactly as before.  It names no player and holds no count of
+  any kind of lineup.
+  Night.cap_log = what it did tonight (set by Night.pile()).  cap_note(night) = one line for the notes, every night: "CEILING CAP: ...".
+  cap_log(night) = the same facts for counts.json (ceiling_cap_tonight).  stack.py writes both.
+
+The twelfth handover's own notes follow, unchanged.
+
+The twelfth handover folder (NBA What Kind Of Night Is Tonight Deep Dive Report 12-07): the eleventh handover's file
 with ONE new step, the night kind (switch 18).  Nothing else changes: with switch 18 off it is the eleventh handover lineup for lineup, and with
 switch 17 off as well it is the tenth handover pick for pick (both checked on all 45 nights by Prototype/kind/h12_same.py).  No new input.
 
@@ -158,6 +203,15 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
  17. sw_seats3       ON.   on a night the chop runs, on 5 games or more: the chop's three-seat lineups join its two-seat lineups in the pile.
  18. sw_night_kind   ON.   the night kind: switch 17's three-seat lineups join the pile only on a chop night with the core moved off the file's
                      most-used player (kind_seats3).  Off = the eleventh handover (switch 17 by slate size alone).
+ 19. sw_ceil_cap     ON.   the Ceiling cap: after every other cut, the pile's highest cap_share (0.30) by the eight Ceilings added is dropped, from the
+                     top down, never under min_pile lineups.  Off = the twelfth handover.
+ 20. sw_stand        ON.   the stand, after the Ceiling cap: a pile lineup with two or more players from beyond the depth is dropped; then a player from
+                     beyond the depth who fails the minutes read (not projected stand_minutes over his season minutes, or under stand_games games) is held
+                     to stand_share of the pile.  Each step only if min_pile lineups stay.  Off = no such drop.
+ 21. sw_keep_both    ON.   protect both: on a chop night with the core still the file's own two players, a lineup that holds both is not chopped.
+                     Off = every passing lineup is chopped.
+ 22. sw_win20        ON.   the 20-entry sets are drawn from the pile less its lowest Win% (the highest win20_keep share stays, never under win20_floor
+                     lineups).  Off = each 20 is drawn from the whole pile.  Switches 20, 21 and 22 off = the thirteenth handover.
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -259,9 +313,24 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              # ---- the twelfth handover (Dec 7, What Kind Of Night Is Tonight): the night kind.  Reads the same files.
              sw_night_kind=True,  # 18. ON.  the build names tonight's kind (Night.night_kind) and the three-seat lineups of switch 17 join the pile only on the
                                   #     kinds listed in kind_seats3.  Off = the eleventh handover (the three-seat lineups by slate size alone)
-             kind_seats3=('chop_moved',))  # the kinds whose build is the chop at two and three seats together: 'chop_moved' = the chop runs and the core has
+             kind_seats3=('chop_moved',),  # the kinds whose build is the chop at two and three seats together: 'chop_moved' = the chop runs and the core has
                                   #     been moved off the file's most-used player.  ('chop_moved', 'chop_plain') = every chop night = the eleventh handover
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind')
+             # ---- the thirteenth handover (Dec 7, Dropping Dead Lineups By Ceiling): the Ceiling cap.  Reads the projections file's Ceiling column, already read.
+             sw_ceil_cap=True,   # 19. ON.  the last step of the pile: the lineups with the highest total of the eight Ceilings are dropped, cap_share of the pile
+                                 #     counted from the top, never leaving fewer than min_pile.  Off = the twelfth handover
+             cap_share=0.30,     # the share of the pile dropped from the top (rounded down).  0.30 is the share as shipped; every share from 0.05 to 1.0 (all the way
+                                 #     down to min_pile lineups) was scored and is in the report
+             # ---- the fourteenth handover (Dec 8, Core, Chalk And The File).  Reads the same files.
+             sw_stand=True,      # 20. ON.  the stand, after the Ceiling cap: two or more from beyond the depth dropped, then the cap on a player from beyond the
+                                 #     depth who fails the minutes read; each step only if min_pile lineups stay
+             stand_share=0.15,   # the most of the pile (entering step 2) such a player may be in: lim = int(stand_share * that pile)
+             stand_minutes=3.0,  # the minutes read: projected minutes this many or more over his season minutes a game passes
+             stand_games=3,      # ... and only with this many games or more in the record
+             sw_keep_both=True,  # 21. ON.  on a chop night with the core still the file's own two players, a lineup holding both is not chopped
+             sw_win20=True,      # 22. ON.  each 20-entry set is drawn from the pile less its lowest Win%
+             win20_keep=0.80,    # the share of the pile kept, highest Win% first, ties in pile order (0.85 and 0.75 were scored too: ahead at every line)
+             win20_floor=40)     # never fewer than this many lineups to draw from
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20')
 LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
@@ -634,6 +703,7 @@ class Night:
     def chop(self, src, seats=2, log=None, within='rule', protect='rule'):
         """The chop: `seats` times over, the lineup's most-used player who can be changed is changed for the next player down the list who fits.
         -> the changed lineup (the new players in the old ones' places), or None if a change cannot be made (with a points limit: that change is skipped)."""
+        if within == 'rule' and protect == 'rule' and self.keep_both_on() and (self.mask(src) & self.COREM) == self.COREM: return tuple(src)   # switch 21: a lineup holding both core players is not chopped
         R = self.R; ms = max(1, self.stars(src)) if R['max_star'] is None else R['max_star']; cur = list(src); new_in = set()
         within = R['chop_within'] if within == 'rule' else within; protect = self.protected() if protect == 'rule' else protect
         for _ in range(seats):
@@ -661,7 +731,8 @@ class Night:
         if hi is not None and g > hi: return f'{g} games is over the {hi}-game top'
         return ''
     def pile(self):
-        """The pile: the parts (see _parts_pile), then the cuts of switches 3 and 5, then the LineStar cuts (switches 8 and 9, each on its slate sizes by switch 16)."""
+        """The pile: the parts (see _parts_pile), then the cuts of switches 3 and 5, then the LineStar cuts (switches 8 and 9, each on its slate sizes by switch 16),
+        then the Ceiling cap (switch 19, see _cap_plan), then the stand (switch 20, see _stand_plan), the last step before the pick."""
         R = self.R; out = self._parts_pile(final=True); self.pile_before_cuts = len(out); self.cuts = []; self.not_applied = [x for x in self.not_applied if x[0] in ('none_beyond', 'chalk_core', 'depth_step', 'low_minutes')]
         if R['sw_threes'] and [p for p, _ in self.parts] != ['file']:    # switch 3 (a night with no chop holds only file lineups, which all pass)
             T3 = self.file_threes(); out = self._cut(out, [sum(1 for t in itertools.combinations(sorted(lu), 3) if t not in T3) <= R['threes_max'] for lu in out], 'threes')
@@ -679,7 +750,91 @@ class Night:
             mv = [x for i, x in enumerate(self.CONS) if x is not None and self.FR[i] < 9999]; dflt = sum(mv) / len(mv) if mv else 0.0
             v = [sum((self.CONS[i] if self.CONS[i] is not None else dflt) for i in lu) for lu in out]; sv = sorted(v); line = sv[max(0, min(len(sv) - 1, int(round(R['ls_cons_keep'] * len(sv))) - 1))]
             out = self._cut(out, [x <= line for x in v], 'ls_cons')
+        self.cap_log = self._cap_plan(out); keep = self.cap_log.pop('_keep', None)          # switch 19: read after every other cut
+        if keep is not None:
+            self.twin = [t for t, k in zip(self.twin, keep) if k]; out = [lu for lu, k in zip(out, keep) if k]; self.cuts.append(('ceil_cap', self.cap_log['pile_before'], len(out), ''))
+        self.stand_log = self._stand_plan(out); keep = self.stand_log.pop('_keep', None)      # switch 20: read after the Ceiling cap
+        if keep is not None:
+            self.twin = [t for t, k in zip(self.twin, keep) if k]; out = [lu for lu, k in zip(out, keep) if k]; self.cuts.append(('stand', self.stand_log['pile_before'], len(out), ''))
+        self.pile_twin = dict(zip(out, self.twin))                                            # switch 22 reads each pile lineup's file lineup from here
         return out
+    def season_minutes(self, i):
+        """player i's minutes a game this season, from the record the build is given (games, average DraftKings points a game, points a minute): the average
+        over the points a minute.  None with no record, no games or no points a minute."""
+        r = self.rec(self.keys[i])
+        if not r or not r[0] or r[1] is None or not r[2] or r[2] <= 0: return None
+        return r[1] / r[2]
+    def stand_fails(self, i):
+        """switch 20's minutes read.  True = player i FAILS it: no record, under stand_games games, no projected minutes, or projected minutes less than
+        stand_minutes over his season minutes a game."""
+        R = self.R; r = self.rec(self.keys[i]); sm = self.season_minutes(i)
+        if not r or r[0] < R['stand_games'] or sm is None or self.MINS[i] is None: return True
+        return self.MINS[i] - sm < R['stand_minutes']
+    def _stand_plan(self, pile):
+        """switch 20, the stand, on the pile as it stands after the Ceiling cap.  Two steps, each made whole or not at all (a step that would leave fewer
+        than min_pile lineups is not made):
+          1. a lineup holding two or more players from beyond tonight's depth (B40) is dropped;
+          2. lim = int(stand_share * the pile entering step 2).  The players from beyond the depth in more than lim of its lineups who fail the minutes read
+             (stand_fails), most-held first (then the name): for each, the lineups holding him are dropped from the END of the pile until lim are left.
+        -> the log; with '_keep' (True = the lineup stays) only when lineups are dropped."""
+        R = self.R; n = len(pile); mp = R['min_pile']
+        L = dict(switch_on=bool(self.R0.get('sw_stand')), pile_before=n, two_made=False, two_dropped=0, two_why_not=None, limit=None, cap_made=False, cap_dropped=0, capped=[], cap_why_not=None, pile_after=n, applied=False)
+        if not R.get('sw_stand'): L['two_why_not'] = L['cap_why_not'] = 'the switch is off'; return L
+        held = [[i for i in lu if self.B40[i]] for lu in pile]; keep = [len(h) < 2 for h in held]; left = sum(keep)
+        if left == n: L['two_why_not'] = 'no pile lineup holds two players from beyond the depth'
+        elif left < mp: L['two_why_not'] = f'it would leave {left} lineups, under {mp}'; keep = [True] * n
+        else: L.update(two_made=True, two_dropped=n - left)
+        rows = [j for j in range(n) if keep[j]]; lim = int(R['stand_share'] * len(rows)); L['limit'] = lim; k2 = list(keep); capped = []
+        cnt = collections.Counter(i for j in rows for i in held[j])
+        for i, c in sorted(cnt.items(), key=lambda x: (-x[1], self.NAME[x[0]])):
+            if c <= lim or not self.stand_fails(i): continue
+            have = sum(1 for j in rows if k2[j] and i in held[j]); d = 0
+            for j in reversed(rows):
+                if have <= lim: break
+                if k2[j] and i in held[j]: k2[j] = False; have -= 1; d += 1
+            if d: capped.append(dict(player=self.NAME[i], lineups=c, dropped=d))
+        left = sum(k2)
+        if not capped: L['cap_why_not'] = f'no player from beyond the depth who fails the minutes read is in more than {lim} lineups'
+        elif left < mp: L['cap_why_not'] = f'it would leave {left} lineups, under {mp}'; k2 = keep
+        else: L.update(cap_made=True, cap_dropped=sum(keep) - left, capped=capped)
+        L['pile_after'] = sum(k2); L['applied'] = L['pile_after'] < n
+        if L['applied']: L['_keep'] = k2
+        return L
+    def pair_unmoved(self):
+        """True on a night the core is still the lineup file's own two players (neither stepped down, moved off or changed any other way)"""
+        fm = sum(1 << self.ix[k] for k in self.file_core if k in self.ix); return fm == self.COREM and self.COREM.bit_count() == 2
+    def keep_both_on(self):
+        """switch 21: True when a lineup that holds both core players is not chopped tonight"""
+        return bool(self.R.get('sw_keep_both')) and self.pair_unmoved()
+    def win_map(self):
+        """{the eight players of a file lineup (a frozenset of player numbers): its Win% in the lineup file (the highest if the eight are there twice)}.  A row
+        is read the way read_rows reads it and its names are matched the way the file's lineups are.  self.win_seen = the file has a Win% column."""
+        if getattr(self, '_win', None) is None:
+            W = {}; seen = False
+            for r in csv.DictReader(rd(self.paths[1])):
+                names = [re.sub(r'\s*\(\d+\)\s*$', '', (r.get(s) or '')).strip() for s in SEATS]
+                if not (all(names) and len(set(names)) == 8): continue
+                seen = seen or (r.get('Win%') not in (None, ''))
+                ks = [known(key(x), self.P) or self.name_rule.get(key(x)) for x in names]
+                if not all(ks) or not all(q in self.ix for q in ks): continue
+                f = frozenset(self.ix[q] for q in ks); w = num(r.get('Win%'))
+                if f not in W or w > W[f]: W[f] = w
+            self._win = W; self.win_seen = seen
+        return self._win
+    def _cap_plan(self, pile):
+        """switch 19, the Ceiling cap: of the pile as it stands after every other cut, the lineups with the highest total of the eight players' Ceilings are
+        dropped: cap_share of the pile (rounded down), counted from the top, never leaving fewer than min_pile lineups (it stops there).  Two lineups with the
+        same total: the one later in the pile stays.  Not applied when the switch is off, when the pile holds min_pile lineups or fewer, or when a player in a
+        pile lineup has no Ceiling in tonight's projections file.  -> the log; with '_keep' (True = the lineup stays) only when lineups are dropped."""
+        R = self.R; n = len(pile); mp = R['min_pile']; s = R.get('cap_share', 0.30); want = int(s * n)
+        L = dict(switch_on=bool(self.R0.get('sw_ceil_cap')), share=s, pile_before=n, wanted=want, dropped=0, pile_after=n, stopped_at_min_pile=False, lowest_dropped=None, highest_kept=None, applied=False, why_not=None)
+        if not R.get('sw_ceil_cap'): L['why_not'] = 'the switch is off'; return L
+        miss = sorted({self.NAME[i] for lu in pile for i in lu if self.CEILV[i] is None})
+        if miss: L['why_not'] = 'no Ceiling in the projections file for ' + ', '.join(miss); return L
+        k = min(want, max(0, n - mp)); L['stopped_at_min_pile'] = k < want
+        if k <= 0: L['why_not'] = (f'the pile holds {n} lineups, {mp} or fewer' if n <= mp else 'the share rounds down to no lineup'); return L
+        v = [sum(self.CEILV[i] for i in lu) for lu in pile]; order = sorted(range(n), key=lambda j: (-v[j], j)); drop = set(order[:k])
+        L.update(applied=True, dropped=k, pile_after=n - k, lowest_dropped=round(v[order[k - 1]], 2), highest_kept=round(v[order[k]], 2), _keep=[j not in drop for j in range(n)]); return L
     def seats3_why(self):
         """switch 17: '' when the chop's three-seat lineups may join the pile on tonight's slate size, the words saying why not when they may not,
         None when the switch is off"""
@@ -801,6 +956,35 @@ def spread(night, pile, rng, want=150, twin=None, flag=None, quota=0):
                 if v > mx[i]: mx[i] = v
         mark(j)
     return [pile[i] for i in chosen]
+def win20_plan(night, pile):
+    """switch 22: the pile lineups a 20-entry set is drawn from -> (their rows in the pile, in pile order; the log).  Each pile lineup's Win% is the Win% the
+    lineup file gives the file lineup it came from (0 if the file gives none).  The rows are ordered by Win%, highest first, ties in pile order; the first
+    kn = min(n, max(win20_floor, round(win20_keep * n))) are kept.  The whole pile when the switch is off, the lineup file has no Win% column, a lineup
+    is not from tonight's pile, or kn is the whole pile."""
+    R = night.R; n = len(pile); rows = list(range(n))
+    L = dict(switch_on=bool(night.R0.get('sw_win20')), keep=R.get('win20_keep'), floor=R.get('win20_floor'), pile=n, drawn_from=n, dropped=0, applied=False, why_not=None, lowest_win_kept=None, highest_win_dropped=None)
+    if not R.get('sw_win20'): L['why_not'] = 'the switch is off'; return rows, L
+    W = night.win_map(); pt = getattr(night, 'pile_twin', None) or {}
+    if not night.win_seen: L['why_not'] = 'the lineup file has no Win% column'; return rows, L
+    if any(lu not in pt for lu in pile): L['why_not'] = "a lineup is not from tonight's pile"; return rows, L
+    kn = min(n, max(int(R['win20_floor']), int(round(R['win20_keep'] * n))))
+    if kn >= n: L['why_not'] = (f"the pile holds {n} lineups, {R['win20_floor']} or fewer" if n <= R['win20_floor'] else 'the share rounds to the whole pile'); return rows, L
+    w = [W.get(frozenset(night.passing[pt[lu]]), 0.0) for lu in pile]; order = sorted(rows, key=lambda j: (-w[j], j))
+    L.update(applied=True, drawn_from=kn, dropped=n - kn, lowest_win_kept=w[order[kn - 1]], highest_win_dropped=w[order[kn]]); return sorted(order[:kn]), L
+def draw20(night, pile, rng, want=20):
+    """A 20-entry set: `want` different lineups at random (draw) from the pile less its lowest Win% (switch 22, win20_plan).  With the switch off it is
+    draw(pile, rng, want)."""
+    rows, L = win20_plan(night, pile); return draw([pile[j] for j in rows], rng, want)
+def win20_log(night, pile):
+    """switch 22, for counts.json: the share kept, the pile, how many lineups each 20 is drawn from, the lowest Win% kept and the highest dropped, or why not"""
+    return win20_plan(night, pile)[1]
+def win20_note(night, pile):
+    """one line for the notes, every night: what each 20-entry set is drawn from tonight"""
+    L = win20_log(night, pile); head = '20-ENTRY SETS: '
+    if not L['switch_on']: return head + 'the switch (22) is off: each 20 is drawn from the whole pile'
+    if not L['applied']: return head + f"each 20 is drawn from the whole pile of {L['pile']}: {L['why_not']}. (switch 22)"
+    return head + (f"each 20 is drawn from the {L['drawn_from']} pile lineups with the highest Win% in the lineup file ({L['keep']:.0%} of {L['pile']}, never under {L['floor']}); "
+                   f"the lowest Win% kept is {L['lowest_win_kept']:g}, the highest dropped {L['highest_win_dropped']:g}; ties stay in pile order. The mini-MAX's 150 are picked from the whole pile. (switch 22)")
 def draw(pile, rng, want=20):
     """A set with no spread: `want` different lineups of the pile at random (rng.sample), all of them if the pile is smaller"""
     return rng.sample(pile, min(want, len(pile)))
@@ -907,6 +1091,45 @@ def linestar_note(night):
         elif str(c[3]).startswith('not made'): out.append(f"{on} NOT MADE: it would leave {left.get(n, 'too few')} lineups, under {mp}, so the pile stays at {c[1]}")
         else: out.append(f'{on} MADE: the pile goes from {c[1]} lineups to {c[2]} (switch {sw})')
     return head + '. '.join(out)
+def stand_log(night):
+    """switch 20, for counts.json (read it after night.pile()): each step made or why not, the lineups dropped, the players capped, the pile before and after"""
+    return dict(getattr(night, 'stand_log', None) or dict(switch_on=bool(night.R0.get('sw_stand')), applied=False, two_why_not='the pile has not been made', cap_why_not='the pile has not been made'))
+def stand_note(night):
+    """one line for the notes, every night (read it after night.pile()): what the stand did tonight"""
+    L = stand_log(night); head = 'THE STAND: '
+    if not L.get('switch_on'): return head + 'the switch (20) is off: no lineup is dropped for a player from beyond the depth'
+    if 'pile_before' not in L: return head + 'the pile has not been made'
+    a = (f"{L['two_dropped']} of {L['pile_before']} lineups hold two or more players from beyond the depth and are dropped" if L['two_made'] else 'the two-player drop is NOT MADE: ' + str(L['two_why_not']))
+    b = ('; '.join(f"{c['player']} fails the minutes read and is in {c['lineups']} lineups, over the limit of {L['limit']}: {c['dropped']} dropped" for c in L['capped']) if L['cap_made'] else 'The cap is NOT MADE: ' + str(L['cap_why_not']))
+    return head + a[:1].upper() + a[1:] + '. ' + b + f". {L['pile_after']} lineups left. (switch 20)"
+def keep_log(night):
+    """switch 21, for counts.json (read it after night.pile()): whether the core is still the file's own two players, whether the chop ran, and how many
+    passing lineups hold both and were not chopped"""
+    on = bool(night.R0.get('sw_keep_both')); un = night.pair_unmoved(); chop = any(str(p).startswith('chop') for p, _ in getattr(night, 'parts', []))
+    both = sum(1 for lu in night.passing if (night.mask(lu) & night.COREM) == night.COREM) if un else 0; ap = on and un and chop and both > 0
+    why = None if ap else ('the switch is off' if not on else 'the core is not the file\'s own two players tonight' if not un else 'no chop tonight: the file\'s lineups go in as they are' if not chop else 'no passing lineup holds both')
+    return dict(switch_on=on, core_is_the_files_pair=un, chop_tonight=chop, applied=ap, passing_lineups_holding_both_not_chopped=both if ap else 0, passing_lineups=len(night.passing),
+                file_core=[night.P[k]['name'] for k in getattr(night, 'file_core', [])], core=[night.P[k]['name'] for k in night.core_keys], why_not=why)
+def keep_note(night):
+    """one line for the notes, every night (read it after night.pile())"""
+    L = keep_log(night); head = 'PROTECT BOTH: '
+    if not L['switch_on']: return head + 'the switch (21) is off: every passing lineup is chopped on a chop night'
+    if not L['applied']: return head + f"not applied tonight: {L['why_not']}. (switch 21)"
+    return head + (f"the core is still the file's own two players ({' + '.join(L['core'])}): {L['passing_lineups_holding_both_not_chopped']} of {L['passing_lineups']} passing lineups hold both and go into the pile as they are; "
+                   "the rest are chopped. Nobody is forced in. (switch 21)")
+def cap_log(night):
+    """switch 19, for counts.json (read it after night.pile()): the share, the pile before and after, how many lineups the cap dropped, tonight's cap (the
+    lowest total dropped) and the highest total kept, whether it stopped at min_pile, or why it was not made"""
+    return dict(getattr(night, 'cap_log', None) or dict(switch_on=bool(night.R0.get('sw_ceil_cap')), applied=False, why_not='the pile has not been made'))
+def cap_note(night):
+    """one line for the notes, every night (read it after night.pile()): tonight's cap and how many lineups it dropped"""
+    L = cap_log(night); mp = night.R['min_pile']; head = 'CEILING CAP: '
+    if not L['switch_on']: return head + 'the switch (19) is off: no lineup is dropped for its Ceiling total'
+    if not L['applied']: return head + f"NOT MADE: {L['why_not']} (switch 19)"
+    pct = f"{100 * L['share']:g}%"; stop = f" It stopped at {mp} lineups: the top {pct} would be {L['wanted']}." if L['stopped_at_min_pile'] else ''
+    tie = ' (two lineups tie at the cap: the one later in the pile stays)' if L['lowest_dropped'] == L['highest_kept'] else ''
+    return head + (f"the pile's top {pct} by the eight Ceilings added is dropped. Tonight's cap is {L['lowest_dropped']:.2f}: {L['dropped']} of {L['pile_before']} lineups total that or more and are dropped{tie}; "
+                   f"the highest kept is {L['highest_kept']:.2f}; {L['pile_after']} lineups left.{stop} (switch 19)")
 def kind_log(night):
     """switch 18, for counts.json (read it after night.pile()): tonight's kind, how it was read, and the build that kind gets"""
     R0 = night.R0; k = night.night_kind(); P = night.plain(); t = P.most_removed(); nm = lambda key: night.P[key]['name']; p = dict(night.parts); three = 'chop3' in p

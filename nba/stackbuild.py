@@ -136,7 +136,7 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chos
         for nm, cid, n, kd in fill:
             rng = random.Random(SL.contest_seed(seed, nums[(nm, cid)]))
             sets[(nm, cid)] = (SL.pick150(night, pile, rng, n) if kd == "mini"
-                               else SL.draw(pile, rng, n))
+                               else SL.draw20(night, pile, rng, n))   # fourteenth handover: the 20s from the pile less its lowest fifth by Win%
     return night, pile, left_out, fill, skip, by, sets, seed, nums
 
 
@@ -340,6 +340,10 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
             "check", ("no chop: " if no_chop else "chop 4: ") + who)
     say("info", SL.kind_note(night))         # twelfth handover: tonight's kind and its build
     say("info", SL.seats3_note(night))
+    say("info", SL.cap_note(night))          # thirteenth handover: the Ceiling cap
+    say("info", SL.stand_note(night))        # fourteenth handover: the stand, protect both, the 20-entry sets
+    say("info", SL.keep_note(night))
+    say("info", SL.win20_note(night, pile))
     for n, c in sorted(night.rule_rows.items()):
         say("info", f"Name matched: the lineup file writes {n}, the projections file "
                     f"{night.P[night.name_rule[SL.key(n)]]['name']}. {c} lineups kept.")
