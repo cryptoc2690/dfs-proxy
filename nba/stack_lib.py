@@ -1,4 +1,38 @@
-"""The stack, from a night's files, FIFTEENTH handover folder (Dec 8): the fourteenth handover's file with ONE new switch, ON.  With switch 23 off it is
+"""The stack, from a night's files, SIXTEENTH handover folder (Dec 9): the fifteenth handover's file with ONE new switch, ON, ONE new input (the form) and
+the night sheet.  With switch 24 off it is the fifteenth handover lineup for lineup and pick for pick (checked on all 45 nights by
+Prototype/core8/h16_same.py).
+
+  NEW INPUT, the form:  Night(..., form={player name: (his average minutes over his last 10 games played this season before tonight, how many of his
+  last 5 games played this season he started)}), from the same box scores as the record (games with minutes only, as the record counts them).
+  stack.py reads it from --form player_form.csv (player, last10_minutes, starts_last5).  A player with no game this season is left out or written with
+  empty cells.  He is found the way his record is (Night.form_of = Night.rec on the form).
+  Optional, for the sheet only:  Night(..., out_names={team: [the regulars out tonight]}); stack.py reads them from the third column of
+  regulars_out.csv when it is there ("Name (27.1 min) | Name (24 min)").
+
+  NEW (switch 24, sw_two_low, ON).  Two under 20, the last step of the pile, after the minutes floor and before the pick, on every slate size:
+    an UNDER-20 player = the record gives him tl_games (3) or more games this season and an average under tl_line (20) DraftKings points;
+    he HAS A REASON tonight when his projected minutes (the projections file's Mins) are tl_jump (4) or more over his last-10 minutes ("minutes jump"),
+      or the file marks him starting, the record gives him tl_role_games (5) or more games and he started tl_role_starts (2) or fewer of his last 5
+      ("new start");
+    a pile lineup holding more than tl_max (1) under-20 players with NO reason is dropped;
+    made whole or not at all: if it would leave fewer than min_pile (150) lineups it is not made and the notes say so;
+    with no record or no form given it is not made and the notes say so.
+  Night.two_low_read() = every player's read {i: (under 20?, his reason or '')}.  Night._two_low_plan(pile) = the step.  Night.two_low_log = what it did
+  tonight (set by Night.pile()).  two_low_note(night) = one line for the notes, every night ("TWO UNDER 20: ...").  two_low_log(night) = the same facts
+  for counts.json (two_low_tonight).  stack.py writes both.
+
+  NEW, the night sheet (no switch; no step of the build reads it).  sheet_rows(night, pile) = one row for every player with a projection over 0, most
+  owned first: price, projection, minutes, ownership, starting, his record and form, the regulars out on his team, WHY (teammate out, minutes jump, new
+  start, cheap for his average), under 20 or not, counted by switch 24 or not, the sheet's read against the field, and his share of the file's lineups
+  and of the pile.  write_sheet(night, pile, path) writes sheet.csv; sheet_note(night, pile) = one line for the notes ("SHEET ...": every player
+  projected sheet_own (20)% owned or more, and why).  stack.py writes both.  It is made fresh every night from that night's files and box scores, so it
+  needs no upkeep; kept with the night's inputs it is the history the lines above are read again from.
+    cheap for his average = his season average for each $1,000 of salary is in the top quarter of tonight's file players projected 20 minutes or more;
+    the read = "over the field" with a minutes jump or new start and not cheap, "under the field" when cheap with neither, else "at the field".
+
+Below, the fifteenth handover's own words, unchanged.
+
+The stack, from a night's files, fifteenth handover folder (Dec 8): the fourteenth handover's file with ONE new switch, ON.  With switch 23 off it is
 the fourteenth handover lineup for lineup and pick for pick (checked on all 45 nights by Prototype/core8/h15_same.py).  No new input: the Mins column of the
 projections file is already read (Night.MINS).
 
@@ -228,6 +262,9 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
                      lineups).  Off = each 20 is drawn from the whole pile.  Switches 20, 21 and 22 off = the thirteenth handover.
  23. sw_min_floor    ON.   the minutes floor: on a slate of mf_max_games (2) games or fewer, a pile lineup holding a player projected under mf_line (15)
                      minutes is dropped, after the stand, whole or not at all (never under min_pile lineups).  Off = the fourteenth handover.
+ 24. sw_two_low      ON.   two under 20: a pile lineup holding more than tl_max (1) players who average under tl_line (20) with no reason tonight (no
+                     minutes jump, no new start) is dropped, after the minutes floor, whole or not at all.  Needs the record and the form
+                     (Night(..., form={player: (last-10 minutes, starts in his last 5)})).  Off = the fifteenth handover.
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -348,8 +385,16 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              win20_floor=40,     # never fewer than this many lineups to draw from
              sw_min_floor=True,  # 23. ON.  the last step of the pile on a short slate: a lineup holding a player projected under mf_line minutes is dropped
              mf_line=15.0,       # Stokastic's Mins; under this is under the floor (12 was scored too: the same way and smaller; 18 is behind at every line but one)
-             mf_max_games=2)     # only on a slate of this many games or fewer (on 3 and 4 games the cut is level to behind; on 5 or more there is nothing to drop)
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20', 'sw_min_floor')
+             mf_max_games=2,     # only on a slate of this many games or fewer (on 3 and 4 games the cut is level to behind; on 5 or more there is nothing to drop)
+             sw_two_low=True,    # 24. ON.  the last step of the pile: a lineup holding more than tl_max under-20 players with no reason tonight is dropped
+             tl_line=20.0,       # a season average under this = an under-20 player (18: nearly nothing; 22: ahead from 5th down, behind at the winner's line)
+             tl_games=3,         # ... with this many games or more this season in the record (fewer: he is not counted)
+             tl_max=1,           # a lineup may hold this many under-20 players with no reason (2, dropping only three or more: nothing)
+             tl_jump=4.0,        # a reason: projected minutes this much or more over his last-10 minutes (the form)
+             tl_role_games=5,    # a reason: marked starting, with this many games or more this season ...
+             tl_role_starts=2,   # ... and this many starts or fewer in his last 5 (the form)
+             sheet_own=20.0)     # the notes name every player projected this % owned or more (the sheet line; nothing else reads it)
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20', 'sw_min_floor', 'sw_two_low')
 LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
@@ -529,14 +574,14 @@ def core_pair(rows):
             if g not in first: first[g] = i
     top = max(cnt.values()); tied = [g for g, v in cnt.items() if v == top]; g = min(tied, key=lambda x: (first[x], x)); return list(g), top
 class Night:
-    def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None, linestar=None, _no_chalk=False):
+    def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None, linestar=None, _no_chalk=False, form=None, out_names=None):
         """regulars_out = {team as the projections file writes it: how many of its regulars are out tonight} (only the last-man switch reads it)
         record = {player name: (games played this season before tonight, his average DraftKings points in them, his points a minute in them)} (only the star-alone switch reads it)
         linestar = read_linestar(LineStar's projections file) (only switches 8 and 9 read it; None or [] = no LineStar tonight)"""
         R0 = dict(RULES if rules is None else rules); P = read_proj(proj_path); self.games = len({p['team'] for p in P.values() if p['sal'] > 0 and p['team']}) // 2
         self.small = bool(R0.get('small')) and self.games <= R0.get('small_games', 4)       # a small slate with its own settings
         if self.small: R0 = dict(R0, **R0['small'])
-        self.R0 = R0; R = dict(R0); self.paths = (proj_path, lineup_path); self.pool_names = pool_names; self.regulars_out = dict(regulars_out or {}); self.record = {key(n): tuple(v) for n, v in (record or {}).items()}
+        self.R0 = R0; R = dict(R0); self.paths = (proj_path, lineup_path); self.pool_names = pool_names; self.regulars_out = dict(regulars_out or {}); self.record = {key(n): tuple(v) for n, v in (record or {}).items()}; self.form = {key(n): tuple(v) for n, v in (form or {}).items()}; self.out_names = {str(t).strip().upper(): [str(x) for x in v] for t, v in (out_names or {}).items()}
         if R['sw_floor']: R['own_floor'] = R['floor_on']                 # switch 1
         if R['sw_none_beyond']: R['max_beyond'] = 0                      # switch 4
         self.R = R; self.P = P; rows = read_rows(lineup_path); raw = [row[0] for row in rows]
@@ -626,7 +671,7 @@ class Night:
         if self.chalk:                                                   # switch 10 leaves fewer than min_pile lineups: the core is not moved tonight (the night is read again without it)
             n = len(self._parts_pile())
             if n < R['min_pile']:
-                was = (list(self.chalk), list(self.core_keys)); self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=True)
+                was = (list(self.chalk), list(self.core_keys)); self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=True, form=form, out_names=out_names)
                 self.not_applied.append(('chalk_core', n)); self.chalk_not_moved = was; return          # (the night read again has already taken the low-minutes step)
         self._low_step()
     def _low_step(self):
@@ -778,6 +823,9 @@ class Night:
         self.minfloor_log = self._floor_plan(out); keep = self.minfloor_log.pop('_keep', None)  # switch 23: read after the stand, the last step of the pile
         if keep is not None:
             self.twin = [t for t, k in zip(self.twin, keep) if k]; out = [lu for lu, k in zip(out, keep) if k]; self.cuts.append(('min_floor', self.minfloor_log['pile_before'], len(out), ''))
+        self.two_low_log = self._two_low_plan(out); keep = self.two_low_log.pop('_keep', None)  # switch 24: read after the minutes floor, the last step of the pile
+        if keep is not None:
+            self.twin = [t for t, k in zip(self.twin, keep) if k]; out = [lu for lu, k in zip(out, keep) if k]; self.cuts.append(('two_low', self.two_low_log['pile_before'], len(out), ''))
         self.pile_twin = dict(zip(out, self.twin))                                            # switch 22 reads each pile lineup's file lineup from here
         return out
     def season_minutes(self, i):
@@ -834,6 +882,39 @@ class Night:
         keep = [not any(under(i) for i in lu) for lu in pile]; left = sum(keep); cnt = collections.Counter(i for lu in pile for i in lu if under(i))
         L['players'] = [[self.NAME[i], self.MINS[i], c] for i, c in sorted(cnt.items(), key=lambda x: (-x[1], self.NAME[x[0]]))]
         if left == n: L['why_not'] = f'no pile lineup holds a player projected under {line:g} minutes'; return L
+        if left < mp: L['why_not'] = f'it would leave {left} lineups, under {mp}'; return L
+        L.update(applied=True, dropped=n - left, pile_after=left, _keep=keep); return L
+    def form_of(self, k):
+        """a projections player's form (last-10 minutes, starts in his last 5), found the way his record is (Night.rec)"""
+        rc = self.record; self.record = self.form
+        try: return self.rec(k)
+        finally: self.record = rc
+    def two_low_read(self):
+        """switch 24's read of every player, from the record and the form -> {i: (under 20?, his reason tonight or '')}.  Under 20 = tl_games or more
+        games in the record and an average under tl_line.  A reason = projected minutes tl_jump or more over his last-10 minutes ('minutes jump'), or
+        marked starting with tl_role_games or more games and tl_role_starts or fewer starts in his last 5 ('new start')."""
+        if not hasattr(self, '_tl'):
+            R = self.R; out = {}
+            for i, k in enumerate(self.keys):
+                rc = self.rec(k); fm = self.form_of(k); g = (rc[0] or 0) if rc else 0; av = rc[1] if rc else None; m10, s5 = (fm[0], fm[1]) if fm else (None, None); why = []
+                if self.MINS[i] and m10 is not None and self.MINS[i] - m10 >= R.get('tl_jump', 4.0): why.append('minutes jump')
+                if self.START[i] is True and g >= R.get('tl_role_games', 5) and s5 is not None and s5 <= R.get('tl_role_starts', 2): why.append('new start')
+                out[i] = (bool(g >= R.get('tl_games', 3) and av is not None and av < R.get('tl_line', 20.0)), ' + '.join(why))
+            self._tl = out
+        return self._tl
+    def _two_low_plan(self, pile):
+        """switch 24, two under 20, on the pile as it stands after the minutes floor.  A lineup holding more than tl_max under-20 players who have no
+        reason tonight is dropped.  Made whole or not at all: if it would leave fewer than min_pile lineups it is not made.  Not made with no record or
+        no form.  -> the log; with '_keep' (True = the lineup stays) only when lineups are dropped."""
+        R = self.R; n = len(pile); mp = R['min_pile']; line = R.get('tl_line', 20.0); mx = R.get('tl_max', 1)
+        L = dict(switch_on=bool(self.R0.get('sw_two_low')), line=line, max_in_a_lineup=mx, pile_before=n, players=[], with_a_reason=[], dropped=0, pile_after=n, applied=False, why_not=None)
+        if not R.get('sw_two_low'): L['why_not'] = 'the switch is off'; return L
+        if not self.record or not self.form: L['why_not'] = ('no player record' if not self.record else 'no form') + ' was given, so nobody can be read'; return L
+        rd = self.two_low_read(); bad = lambda i: rd[i][0] and not rd[i][1]; cnt = collections.Counter(i for lu in pile for i in lu if rd[i][0]); av = lambda i: round(self.rec(self.keys[i])[1], 2)
+        order = sorted(cnt.items(), key=lambda x: (-x[1], self.NAME[x[0]]))
+        L['players'] = [[self.NAME[i], av(i), c] for i, c in order if bad(i)]; L['with_a_reason'] = [[self.NAME[i], av(i), rd[i][1], c] for i, c in order if not bad(i)]
+        keep = [sum(1 for i in lu if bad(i)) <= mx for lu in pile]; left = sum(keep)
+        if left == n: L['why_not'] = f'no pile lineup holds more than {mx} under-{line:g} player with no reason'; return L
         if left < mp: L['why_not'] = f'it would leave {left} lineups, under {mp}'; return L
         L.update(applied=True, dropped=n - left, pile_after=left, _keep=keep); return L
     def pair_unmoved(self):
@@ -1150,6 +1231,53 @@ def minfloor_note(night):
     who = '; '.join(f"{n} ({'no minutes' if m is None else f'{m:g} min'}, {c} lineups)" for n, m, c in L['players'])
     if not L['applied']: return head + f"NOT MADE: {L['why_not']}." + (f" Under {L['line']:g} minutes in the pile: {who}." if who else '') + ' (switch 23)'
     return head + f"{L['dropped']} of {L['pile_before']} lineups hold a player projected under {L['line']:g} minutes and are dropped ({who}). {L['pile_after']} lineups left. (switch 23)"
+def two_low_log(night):
+    """switch 24, for counts.json (read it after night.pile()): the line, the under-20 players with no reason in the pile (name, average, pile lineups),
+    the under-20 players with a reason (name, average, reason, pile lineups), the lineups dropped, the pile before and after, or why it was not made"""
+    return dict(getattr(night, 'two_low_log', None) or dict(switch_on=bool(night.R0.get('sw_two_low')), applied=False, why_not='the pile has not been made'))
+def two_low_note(night):
+    """one line for the notes, every night (read it after night.pile()): what two under 20 did tonight"""
+    L = two_low_log(night); head = 'TWO UNDER 20: '
+    if not L.get('switch_on'): return head + 'the switch (24) is off: no lineup is dropped for holding two under-20 players with no reason'
+    if 'pile_before' not in L: return head + 'the pile has not been made'
+    who = '; '.join(f"{n} (averages {a:g}, {c} lineups)" for n, a, c in L['players'][:8]); ok = '; '.join(f"{n} ({w})" for n, a, w, c in L['with_a_reason'][:8])
+    tail = (f" Under 20 with no reason, in the pile: {who}." if who else '') + (f" Under 20 with a reason, not counted: {ok}." if ok else '') + ' (switch 24)'
+    if not L['applied']: return head + f"NOT MADE: {L['why_not']}." + tail
+    return head + f"{L['dropped']} of {L['pile_before']} lineups hold more than {L['max_in_a_lineup']} under-20 player with no reason and are dropped. {L['pile_after']} lineups left." + tail
+SHEET_COLS = ['player', 'team', 'opponent', 'salary', 'projection', 'projected_minutes', 'projected_owned', 'starting', 'games', 'season_average', 'last10_minutes', 'starts_last5',
+              'regulars_out_on_his_team', 'who_is_out', 'why', 'under_20', 'counted_by_switch_24', 'read', 'file_share', 'pile_share']
+def sheet_rows(night, pile=None):
+    """the night sheet: one row (SHEET_COLS) for every player with a projection over 0, most owned first.  Made from tonight's files, the record, the
+    form and the regulars out; no step of the build reads it."""
+    N = night; rd = N.two_low_read(); n = len(N.keys); fc = collections.Counter(i for lu in N.FL for i in lu); nf = float(len(N.FL)) or 1.0; pc = collections.Counter(i for lu in (pile or []) for i in lu); npl = float(len(pile)) if pile else 0.0
+    rc = [N.rec(k) for k in N.keys]; fm = [N.form_of(k) for k in N.keys]; per = lambda i: (rc[i][1] / N.SAL[i] * 1000.0) if (rc[i] and rc[i][1] and N.SAL[i]) else None
+    v = sorted(per(i) for i in range(n) if per(i) is not None and fc[i] and (N.MINS[i] or 0) >= 20); cheap_line = v[int(0.75 * (len(v) - 1))] if v else None
+    ro = {str(t).strip().upper(): int(c or 0) for t, c in N.regulars_out.items()}; rows = []
+    for i in sorted((i for i in range(n) if N.PJ[i] > 0), key=lambda i: (-(N.OWN[i] or 0), N.NAME[i])):
+        t = (N.TEAM[i] or '').strip().upper(); no = ro.get(t, 0); cheap = per(i) is not None and cheap_line is not None and per(i) >= cheap_line; moved = bool(rd[i][1])
+        why = (['teammate out'] if no else []) + ([rd[i][1]] if moved else []) + (['cheap for his average'] if cheap else [])
+        rows.append(dict(player=N.NAME[i], team=N.TEAM[i], opponent=N.P[N.keys[i]].get('opp', ''), salary=N.SAL[i], projection=round(N.PJ[i], 2), projected_minutes='' if N.MINS[i] is None else N.MINS[i], projected_owned=N.OWN[i] or 0,
+                         starting='' if N.START[i] is None else str(bool(N.START[i])).lower(), games=rc[i][0] if rc[i] else '', season_average='' if not rc[i] or rc[i][1] is None else round(rc[i][1], 2),
+                         last10_minutes='' if not fm[i] or fm[i][0] is None else round(fm[i][0], 1), starts_last5='' if not fm[i] or fm[i][1] is None else fm[i][1], regulars_out_on_his_team=no, who_is_out=' | '.join(N.out_names.get(t, [])),
+                         why=' + '.join(why), under_20='yes' if rd[i][0] else '', counted_by_switch_24='yes' if (rd[i][0] and not moved) else '', read='over the field' if (moved and not cheap) else 'under the field' if (cheap and not moved) else 'at the field',
+                         file_share=round(100.0 * fc[i] / nf, 1), pile_share=round(100.0 * pc[i] / npl, 1) if npl else ''))
+    return rows
+def write_sheet(night, pile, path):
+    """sheet.csv: the night sheet, one row a player"""
+    rows = sheet_rows(night, pile)
+    with open(path, 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=SHEET_COLS); w.writeheader()
+        for r in rows: w.writerow(r)
+    return rows
+def sheet_note(night, pile=None):
+    """one line for the notes, every night: every player projected sheet_own (20)% owned or more, why, and the sheet's read"""
+    out = []
+    for r in sheet_rows(night, pile):
+        if r['projected_owned'] < night.R.get('sheet_own', 20.0): continue
+        w = r['why'] or 'the projection alone'
+        if r['who_is_out'] and 'teammate out' in w: w = w.replace('teammate out', 'teammate out: ' + r['who_is_out'].replace(' | ', ', '))
+        out.append(f"{r['player']} {r['projected_owned']:.0f}% ({w}; {r['read']})")
+    return 'SHEET (sheet.csv; players projected 20% owned or more, why, and the read): ' + ('; '.join(out) or 'nobody tonight')
 def keep_log(night):
     """switch 21, for counts.json (read it after night.pile()): whether the core is still the file's own two players, whether the chop ran, and how many
     passing lineups hold both and were not chopped"""

@@ -3,6 +3,7 @@ Report 12-03), made from the tool's own saved box scores (logs/espn/day_*.json).
 
   regulars_out   {team: how many of its regulars are out tonight}   the last-man switch
   record         {player: (games, average DK points, points a minute)}   the one-core switch
+  form           {player: (last-10 minutes, starts in his last 5)}       two under 20 (sixteenth handover)
 
 The definitions are the handover's (Prototype/truth/handover3/README.md), not
 boxread.py's:
@@ -120,7 +121,7 @@ def inputs(players, today, folder=None):
             rows[(r.get("team") or "").upper()].append(r)
             if not r.get("dnp") and (r.get("mins") or 0) > 0:
                 k = bkey(r.get("name") or r.get("key") or "")
-                game = (float(r["mins"]), float(r.get("dk") or 0.0))
+                game = (float(r["mins"]), float(r.get("dk") or 0.0), bool(r.get("starter")))
                 mine[k].append(game)
                 if _bare(k) != k:
                     mine[_bare(k)].append(game)
@@ -156,15 +157,21 @@ def inputs(players, today, folder=None):
         if outs:
             who[t] = sorted(outs, key=lambda x: -x[1])
 
-    record = {}
+    record, form = {}, {}
     for name, _team, _proj in players:
         gs = mine.get(_key(name)) or mine.get(_bare(_key(name)), [])
         if gs:
-            mins = sum(m for m, _dk in gs)
-            dk = sum(x for _m, x in gs)
+            mins = sum(g[0] for g in gs)
+            dk = sum(g[1] for g in gs)
             record[name] = (len(gs), dk / len(gs), dk / mins if mins else None)
+            # the sixteenth handover's form: his last 10 games played this season
+            # (average minutes) and his last 5 (how many he started)
+            form[name] = (sum(g[0] for g in gs[-10:]) / len(gs[-10:]),
+                          sum(1 for g in gs[-5:] if g[2]))
         else:
             record[name] = (0, None, None)
     days = sorted({d for d, _g in games})
     return regulars_out, record, {"teams": who, "days": len(days),
-                                  "last": days[-1].isoformat() if days else None}
+                                  "last": days[-1].isoformat() if days else None,
+                                  "form": form,
+                                  "out_names": {t: [n for n, _m in v] for t, v in who.items()}}

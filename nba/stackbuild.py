@@ -102,13 +102,19 @@ def build_sets(proj_path, lineups_path, dk_path, enterable=None, seed=None, chos
     # `box(slate date, [(name, team, projection)])` -> (regulars_out, record): the
     # two box-score inputs of the last-man and one-core switches. Without them
     # those two switches do nothing and the rest of the build is unchanged.
-    regulars_out = record = None
+    # Sixteenth handover: box may also return the form ({player: (last-10 minutes,
+    # starts in his last 5)}) and the names of the regulars out ({team: [names]}).
+    # Without the form, two under 20 is not made and the notes say so.
+    regulars_out = record = form = out_names = None
     if box is not None and slate_date(day) is not None:
         P = SL.read_proj(proj_path)
-        regulars_out, record = box(slate_date(day),
-                                   [(v["name"], v["team"], v["proj"]) for v in P.values()])
+        got = tuple(box(slate_date(day),
+                        [(v["name"], v["team"], v["proj"]) for v in P.values()]))
+        regulars_out, record = got[0], got[1]
+        form = got[2] if len(got) > 2 else None
+        out_names = got[3] if len(got) > 3 else None
     night = SL.Night(proj_path, lineups_path, rules=STACK_RULES if rules is None else rules,
-                     regulars_out=regulars_out, record=record,
+                     regulars_out=regulars_out, record=record, form=form, out_names=out_names,
                      linestar=SL.read_linestar(linestar_path) if linestar_path else None)
     seed = day if seed is None else seed
     fill, skip, by = ST.contests_of(ents)
@@ -228,8 +234,9 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
             except Exception as exc:                         # noqa: BLE001
                 box_info["sync"] = {"error": str(exc), "missing": []}
         ro, rec, det = stackbox.inputs(file_players, today)
+        form, out_names = det.pop("form", None), det.pop("out_names", None)
         box_info.update(det)
-        return ro, rec
+        return ro, rec, form, out_names
 
     try:
         night, pile, left_out, fill, skip, _by, sets, seed, nums = build_sets(
@@ -343,6 +350,8 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     say("info", SL.cap_note(night))          # thirteenth handover: the Ceiling cap
     say("info", SL.stand_note(night))        # fourteenth handover: the stand, protect both, the 20-entry sets
     say("info", SL.minfloor_note(night))     # fifteenth handover: the minutes floor on 2-game slates
+    say("info", SL.two_low_note(night))      # sixteenth handover: two under 20, and the night sheet
+    say("info", SL.sheet_note(night, pile))
     say("info", SL.keep_note(night))
     say("info", SL.win20_note(night, pile))
     for n, c in sorted(night.rule_rows.items()):
@@ -426,6 +435,11 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
                              "linestar.csv": linestar_text, "lineups_1.csv": fields[0]},
                             {"options": {k: v for k, v in o.items() if k != "fieldMore"},
                              "settings": settings})
+    if folder:
+        try:                                  # the night sheet, kept with the night's inputs
+            SL.write_sheet(night, pile, os.path.join(folder, "sheet.csv"))
+        except Exception:                                    # noqa: BLE001
+            pass
     if folder and dk_csv:
         try:
             with open(os.path.join(folder, RECORD), "w", encoding="utf-8") as fh:
