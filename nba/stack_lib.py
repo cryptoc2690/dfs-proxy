@@ -1,4 +1,17 @@
-"""The stack, from a night's files, NINETEENTH handover folder (Dec 10): the sixteenth handover's file (the tool as it runs, commit 6588d09) with
+"""The stack, from a night's files, TWENTY-FIRST handover folder (Dec 10): the tool's live file (commit 03eddf6; the nineteenth handover's, byte for byte)
+with ONE new switch, ON.  With switch 31 off it is the live tool lineup for lineup, pick for pick and file for file (Prototype/core8/h21_same.py, 47 nights).
+
+  NEW (switch 31, sw_big_stud, ON).  The big-slate studs: on a slate of big_games (8) games or more, a file player priced big_stud_sal ($8,000) or more
+    never counts as beyond tonight's depth (Night.B40) IF his game is in the lower half of the slate by total (big_low_total), so a passing
+    lineup may hold him however deep he stands on the file's most-used list.  The total is LineStar's VegasTotals (read_linestar now returns it as a fifth
+    value, match_linestar as a third).  With no LineStar file, or no totals in it, the switch does nothing.  He still
+    has to pass everything else: the list, the under-5% cap, the minutes, salary, the core and the seats.  Nobody is put in any lineup by it.  On a
+    slate under big_games games it does nothing.  Night.big_stud_log = what it did; stack.py writes it into counts.json (big_stud_tonight) and the
+    notes (BIG SLATE STUDS: ...).
+
+Below, the nineteenth handover's own words, unchanged.
+
+The stack, from a night's files, NINETEENTH handover folder (Dec 10): the sixteenth handover's file (the tool as it runs, commit 6588d09) with
 FOUR new switches, all ON.  With switches 27, 28, 29 and 30 off it is the sixteenth handover lineup for lineup, pick for pick and file for file
 (checked on all 47 nights by Prototype/core8/h19_same.py).  Switches 25 (the seventeenth handover, chalk late) and 26 (the eighteenth, the end
 filter) are NOT in this file: 25 waits on its own; 26 is replaced by switch 30.
@@ -296,6 +309,8 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
  28. sw_left_size    ON.   salary left by slate size: left_2 (500) on 2 games or fewer, left_3 (300) on 3, left_4 (200) on 4 or more; replaces max_left.
  29. sw_last_any     ON.   the last man: with 2 or more qualifying, every lineup holds at least one of them; not made (one or several) on a night he
                      would leave fewer than min_pile lineups.  Off = switch 2 as before (the most owned one, no floor).
+ 31. sw_big_stud     ON.   the big-slate studs: on big_games (8) games or more a file player priced big_stud_sal (8000) or more, in a game from the
+                     lower half of the slate by total, never counts as beyond the depth.  Nothing under 8 games or with no totals.  Off = the nineteenth handover with the tool's random 150 (the tool as it runs, 03eddf6).
  30. sw_sheet_seat   ON.   the sheet seat: every lineup holds at least one player the night sheet reads "over the field" projected ss_own (10)% owned
                      or more; a seat player who is also a core player goes in every lineup.  Not made under min_pile lineups, or with no record or
                      no form.  Needs the record and the form.
@@ -435,8 +450,12 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              left_4=200,         #     ... on 4 games or more
              sw_last_any=True,   # 29. ON.  the last man: 2+ qualifying = at least one of them in every lineup; not made under min_pile lineups
              sw_sheet_seat=True, # 30. ON.  every lineup holds a player the night sheet reads over the field projected ss_own or more; core + seat = every lineup
-             ss_own=10.0)        #     the seat line: projected owned, % (projections file)
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20', 'sw_min_floor', 'sw_two_low', 'sw_short', 'sw_left_size', 'sw_last_any', 'sw_sheet_seat')
+             ss_own=10.0,        #     the seat line: projected owned, % (projections file)
+             sw_big_stud=True,   # 31. ON.  on big_games games or more, a file player priced big_stud_sal or more in a low-total game never counts as beyond the depth
+             big_low_total=True, #     only games in the lower half of the slate by total (LineStar's VegasTotals); False = every game (the twentieth, parked)
+             big_games=8,        #     the slate size it starts at
+             big_stud_sal=8000)  #     the price line
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20', 'sw_min_floor', 'sw_two_low', 'sw_short', 'sw_left_size', 'sw_last_any', 'sw_sheet_seat', 'sw_big_stud')
 LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
@@ -477,7 +496,7 @@ def read_rows(path):
 def read_lineups(path): return [row[0] for row in read_rows(path)]
 SUFFIX = ('jr', 'sr', 'ii', 'iii', 'iv')
 def read_linestar(path):
-    """LineStar's projections file -> [(name as LineStar writes it, projected ownership %, salary, Consistency)], one for each row, in the file's order.
+    """LineStar's projections file -> [(name as LineStar writes it, projected ownership %, salary, Consistency, the game's total)], one for each row, in the file's order.
     Columns read: Name, ProjOwn, Salary, Consistency.  No path, a file that is not there, or one without Name and ProjOwn -> [] (the LineStar switches then do nothing)."""
     if not path or not os.path.exists(path): return []
     out = []
@@ -486,7 +505,7 @@ def read_linestar(path):
             nm = (r.get('Name') or '').strip()
             if nm:
                 if 'ProjOwn' not in r: return []
-                out.append((nm, num(r.get('ProjOwn')), num(r.get('Salary')), num(r.get('Consistency'))))
+                out.append((nm, num(r.get('ProjOwn')), num(r.get('Salary')), num(r.get('Consistency')), num(r.get('VegasTotals'))))
     except Exception: return []
     return out
 LS_SUFFIX = SUFFIX + ('v',)
@@ -507,9 +526,23 @@ def match_linestar(P, rows):
         c = [q for q in P if q not in taken and last(q) == last(key(nm)) and abs(P[q]['sal'] - sal[nm]) < 1]
         if len(c) == 1: J[nm] = c[0]; how[nm] = 'last name and price'; taken.add(c[0])
     got = {}
-    for nm, o, _, c in rows:
-        if J[nm]: got[J[nm]] = (o, c)
+    for nm, o, _, c, *v in rows:
+        if J[nm]: got[J[nm]] = (o, c, v[0] if v else None)
     return got, {nm: (P[J[nm]]['name'], how[nm]) for nm in names if J[nm] and how[nm] != 'as written'}, [nm for nm in names if not J[nm]]
+def game_of(p):
+    """a projections player -> his game, 'AAA-BBB' (the two teams in order)"""
+    a = (p.get('team') or '').strip().upper(); b = (p.get('opp') or '').replace('@', ' ').strip().upper(); b = b[2:].strip() if b.startswith('VS') else b
+    return '-'.join(sorted((a, b))) if a and b else None
+def game_totals(P, linestar):
+    """switch 31: tonight's game totals from LineStar's VegasTotals -> {game: the middle value of its players' rows}"""
+    got = match_linestar(P, linestar)[0] if linestar else {}; V = collections.defaultdict(list)
+    for k, v in got.items():
+        g = game_of(P[k])
+        if g and v[2]: V[g].append(v[2])
+    return {g: sorted(v)[len(v) // 2] for g, v in V.items()}
+def low_games(totals):
+    """the lower half of the games that have a total (rounded down; equal totals by the game's name)"""
+    return set(sorted(totals, key=lambda g: (totals[g], g))[:len(totals) // 2])
 def first_last(k):
     """a name's key -> (first name, last name), a trailing jr / sr / ii / iii / iv dropped"""
     w = k.split()
@@ -647,7 +680,12 @@ class Night:
         fc = collections.Counter(k for lu in L for k in lu); used = sorted(fc, key=lambda k: (-fc[k], P[k]['name'])); self.place = {k: i + 1 for i, k in enumerate(used)}; self.count = dict(fc); self.used = used
         keys = sorted(k for k, p in P.items() if p['sal'] > 0 and p['pos']); self.keys = keys; ix = {k: i for i, k in enumerate(keys)}; self.ix = ix; N = len(keys)
         self.SAL = [int(round(P[k]['sal'])) for k in keys]; self.PM = [P[k]['pos'] for k in keys]; self.OWN = [P[k]['own'] for k in keys]; self.PJ = [P[k]['proj'] or 0.0 for k in keys]; self.NAME = [P[k]['name'] for k in keys]; self.TEAM = [P[k]['team'] for k in keys]
-        self.FR = [self.place.get(k) or 9999 for k in keys]; self.U5 = [1 if self.OWN[i] < R['under'] else 0 for i in range(N)]; self.STAR = [1 if P[k]['sal'] >= R['star'] else 0 for k in keys]; self.B40 = [1 if self.FR[i] > R['depth'] else 0 for i in range(N)]
+        self.FR = [self.place.get(k) or 9999 for k in keys]
+        big = bool(R0.get('sw_big_stud')) and self.games >= R0.get('big_games', 8)     # switch 31: the players the depth never counts as beyond it tonight
+        self.TOTALS = game_totals(P, linestar) if big else {}; low = low_games(self.TOTALS); side = not R0.get('big_low_total', True); big = big and (side or bool(low))
+        self.BIGSTUD = {i for i in range(N) if big and self.FR[i] < 9999 and self.SAL[i] >= R0.get('big_stud_sal', 8000) and (side or game_of(P[keys[i]]) in low)}
+        self.big_stud_log = dict(switch_on=bool(R0.get('sw_big_stud')), games=self.games, big_games=R0.get('big_games', 8), price=R0.get('big_stud_sal', 8000), low_total_only=not side, totals=[[g, t, g in low] for g, t in sorted(self.TOTALS.items(), key=lambda x: (x[1], x[0]))], applied=big)
+        self.U5 = [1 if self.OWN[i] < R['under'] else 0 for i in range(N)]; self.STAR = [1 if P[k]['sal'] >= R['star'] else 0 for k in keys]; self.B40 = [1 if self.FR[i] > R['depth'] and i not in self.BIGSTUD else 0 for i in range(N)]
         bit = lambda sel: sum(1 << i for i in range(N) if sel(i)); pool = {key(n) for n in (pool_names or [])} if R['pool'] else set(); self.pool = pool
         # switches 13 and 14: the players counted as low tonight (a projection over 0, and the column's cell a number under the line)
         self.MINS = [P[k].get('mins') for k in keys]; self.CEILV = [P[k].get('ceil') for k in keys]; self.LOWV = low_values(self, R.get('low_col', 'mins'))
@@ -767,7 +805,7 @@ class Night:
         return (self.mask(lu) & self.LOWM).bit_count() > self.R.get('low_allowed', 2)
     def _set_depth(self, x):
         """the depth rule read at another place: who stands beyond it, and the passing lineups counted again"""
-        self.R['depth'] = x; n = len(self.keys); self.B40 = [1 if self.FR[i] > x else 0 for i in range(n)]; self.B40M = sum(1 << i for i in range(n) if self.B40[i])
+        self.R['depth'] = x; n = len(self.keys); self.B40 = [1 if self.FR[i] > x and i not in self.BIGSTUD else 0 for i in range(n)]; self.B40M = sum(1 << i for i in range(n) if self.B40[i])
         self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
     def rec(self, k):
         """a projections player's box-score record.  The box score may spell him another way (ESPN writes Cam Thomas for Cameron Thomas, Elijah Harkless for
@@ -1345,6 +1383,18 @@ def last_note(night):
     if L['one_of']: return f"LAST MAN: every lineup holds at least one of {', '.join(L['one_of'])} (switch 29: {len(L['one_of'])} qualify)."
     if L['last_man']: return f"LAST MAN: {L['last_man']} is in every lineup (switch 2)."
     return 'LAST MAN: nobody tonight.'
+def big_stud_log(night, pile=None):
+    """switch 31 for counts.json: who is let past the depth tonight, and his share of the pile"""
+    L = dict(night.big_stud_log); c = collections.Counter(i for lu in (pile or []) for i in lu); n = float(len(pile)) if pile else 0.0
+    L['players'] = [[night.NAME[i], night.SAL[i], round(night.OWN[i] or 0, 1), night.FR[i], round(100.0 * c[i] / n, 1) if n else None] for i in sorted(night.BIGSTUD, key=lambda i: (night.FR[i], night.NAME[i])) if night.FR[i] > night.R['depth']]
+    return L
+def big_stud_note(night, pile=None):
+    L = big_stud_log(night, pile); head = 'BIG SLATE STUDS: '
+    if not L['switch_on']: return head + 'the switch (31) is off'
+    if not L['applied']: return head + (f"nothing tonight: {L['games']} games, under {L['big_games']} (switch 31)" if L['games'] < L['big_games'] else 'nothing tonight: no game totals in the LineStar file (switch 31)')
+    lows = ', '.join(f"{g} {t:g}" for g, t, lo in L['totals'] if lo); where = f" in a low-total game ({lows})" if L['low_total_only'] else ''
+    who = '; '.join(f"{n} (${s:,}, {o:g}% projected, place {p}" + (f", {h:g}% of the pile)" if h is not None else ')') for n, s, o, p, h in L['players'])
+    return head + (f"on {L['games']} games a ${L['price']:,}+ player{where} does not count as beyond the {night.R['depth']} most-used: {who}." if who else f"{L['games']} games, and no ${L['price']:,}+ file player{where} stands beyond the {night.R['depth']} most-used.") + ' (switch 31)'
 def seat_log(night):
     """switch 30 for counts.json"""
     return dict(getattr(night, 'seat_log', None) or dict(switch_on=False, applied=False, why_not='not read'))

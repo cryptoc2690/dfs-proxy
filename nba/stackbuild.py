@@ -75,6 +75,10 @@ STACK_RULES = dict(SL.RULES)
 # has; nothing in stack_lib.py is changed. With it the bench hold at the pick
 # (switch 15) is not made. Remove this line to run the nineteenth as handed over.
 STACK_RULES.update(pick="random")
+# Dec 10 (twenty-first handover, switch 31, on in SL.RULES): on 8 games or more a
+# $8,000+ player in a low-total game never counts as beyond the 40. The totals
+# come from the LineStar file's VegasTotals; no file = the switch does nothing.
+# To turn it off: STACK_RULES.update(sw_big_stud=False).
 
 
 def slate_date(day):
@@ -362,6 +366,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     if night.R.get("pick") == "random":
         say("info", "THE 150: drawn at random from the pool (no spread pick, no bench hold at "
                     "the pick). The same files give the same 150.")
+    say("info", SL.big_stud_note(night, pile))   # twenty-first handover (switch 31): low-total studs past the 40 on 8+ games
     say("info", SL.left_note(night))         # nineteenth handover: salary left, the last man, the sheet seat
     say("info", SL.last_note(night))
     say("info", SL.seat_note(night))
