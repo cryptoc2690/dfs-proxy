@@ -1,4 +1,29 @@
-"""The stack, from a night's files, SIXTEENTH handover folder (Dec 9): the fifteenth handover's file with ONE new switch, ON, ONE new input (the form) and
+"""The stack, from a night's files, NINETEENTH handover folder (Dec 10): the sixteenth handover's file (the tool as it runs, commit 6588d09) with
+FOUR new switches, all ON.  With switches 27, 28, 29 and 30 off it is the sixteenth handover lineup for lineup, pick for pick and file for file
+(checked on all 47 nights by Prototype/core8/h19_same.py).  Switches 25 (the seventeenth handover, chalk late) and 26 (the eighteenth, the end
+filter) are NOT in this file: 25 waits on its own; 26 is replaced by switch 30.
+
+  NEW (switch 27, sw_short, ON).  The short build: no chop and no cut.  The pile is the passing lineups as the file has them (the same eight players
+    kept once, file order).  With 27 on these are off whatever RULES says: the threes cut (3), the top half (5), the LineStar cuts (8, 9), the
+    three-seat chop (17, 18), the Ceiling cap (19), the stand (20), protect both (21), the minutes floor (23), two under 20 (24) (SHORT_OFF).  Every
+    count the night makes while it is read (the depth step, the core move, the low-minutes rule, switches 29 and 30) is made on that pile.  The pick
+    (the spread, switch 15's bench hold) and the 20-entry sets (switch 22) are as before, drawn from that pile.
+  NEW (switch 28, sw_left_size, ON).  Salary left by slate size, in place of max_left: left_2 ($500) on 2 games or fewer, left_3 ($300) on 3 games,
+    left_4 ($200) on 4 games or more.
+  NEW (switch 29, sw_last_any, ON).  The last man (switch 2), two guards: with 2 or more players qualifying (switch 2's own test: a file player, price
+    last_price or less, projected last_own % or more, his team last_out or more regulars out), every lineup holds at least ONE of them, not all; and
+    the last man, one or several, is not made on a night he would leave fewer than min_pile (150) lineups (the night is read again without him).
+  NEW (switch 30, sw_sheet_seat, ON).  The sheet seat: tonight's seat players = the file players the night sheet reads "over the field" (sheet_rows: a
+    minutes jump or a new start, and not cheap for his average) projected ss_own (10)% owned or more in the projections file (no figure counts as 0).
+    Every lineup holds at least one of them.  A seat player who is also a core player (after the core moves) goes in EVERY lineup (he fills both).
+    With one seat player he goes in every lineup.  With none it does nothing.  Not made with no record or no form (the read needs both), or on a
+    night it would leave fewer than min_pile lineups (the night is read again without it; the notes say so).
+  The notes say what each did every night (SHORT BUILD, SALARY LEFT, LAST MAN, SHEET SEAT, IN EVERY LINEUP) and counts.json holds the same facts
+  (short_build_tonight, salary_left_tonight, last_man_tonight, sheet_seat_tonight, in_every_lineup_tonight).
+
+Below, the sixteenth handover's own words, unchanged.
+
+The stack, from a night's files, SIXTEENTH handover folder (Dec 9): the fifteenth handover's file with ONE new switch, ON, ONE new input (the form) and
 the night sheet.  With switch 24 off it is the fifteenth handover lineup for lineup and pick for pick (checked on all 45 nights by
 Prototype/core8/h16_same.py).
 
@@ -265,6 +290,15 @@ It is the second handover's file with seven switches (RULES, 'sw_...').  Each is
  24. sw_two_low      ON.   two under 20: a pile lineup holding more than tl_max (1) players who average under tl_line (20) with no reason tonight (no
                      minutes jump, no new start) is dropped, after the minutes floor, whole or not at all.  Needs the record and the form
                      (Night(..., form={player: (last-10 minutes, starts in his last 5)})).  Off = the fifteenth handover.
+ 25, 26. not in this file (the seventeenth and eighteenth handovers; 26 is replaced by 30).
+ 27. sw_short        ON.   the short build: no chop and no cut; the pile is the passing lineups.  With 27 on, switches 3, 5, 8, 9, 17, 18, 19, 20, 21,
+                     23 and 24 are off whatever RULES says.  Off = the sixteenth handover.
+ 28. sw_left_size    ON.   salary left by slate size: left_2 (500) on 2 games or fewer, left_3 (300) on 3, left_4 (200) on 4 or more; replaces max_left.
+ 29. sw_last_any     ON.   the last man: with 2 or more qualifying, every lineup holds at least one of them; not made (one or several) on a night he
+                     would leave fewer than min_pile lineups.  Off = switch 2 as before (the most owned one, no floor).
+ 30. sw_sheet_seat   ON.   the sheet seat: every lineup holds at least one player the night sheet reads "over the field" projected ss_own (10)% owned
+                     or more; a seat player who is also a core player goes in every lineup.  Not made under min_pile lineups, or with no record or
+                     no form.  Needs the record and the form.
 The chop decision (chop tonight, or leave the file's lineups alone) is read the second handover's way whatever the switches say: see Night.chop_off.
 Switches 3, 4 and 5 make the pile smaller.  One that would leave fewer than min_pile (150) lineups is not applied that night (Night.not_applied says so).
 
@@ -393,8 +427,16 @@ RULES = dict(own_floor=0.5,      # the list: a file player projected UNDER this 
              tl_jump=4.0,        # a reason: projected minutes this much or more over his last-10 minutes (the form)
              tl_role_games=5,    # a reason: marked starting, with this many games or more this season ...
              tl_role_starts=2,   # ... and this many starts or fewer in his last 5 (the form)
-             sheet_own=20.0)     # the notes name every player projected this % owned or more (the sheet line; nothing else reads it)
-SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20', 'sw_min_floor', 'sw_two_low')
+             sheet_own=20.0,     # the notes name every player projected this % owned or more (the sheet line; nothing else reads it)
+             sw_short=True,      # 27. ON.  no chop, no cut: the pile is the passing lineups (SHORT_OFF are off whatever they say)
+             sw_left_size=True,  # 28. ON.  salary left by slate size, in place of max_left:
+             left_2=500,         #     ... on 2 games or fewer
+             left_3=300,         #     ... on 3 games
+             left_4=200,         #     ... on 4 games or more
+             sw_last_any=True,   # 29. ON.  the last man: 2+ qualifying = at least one of them in every lineup; not made under min_pile lineups
+             sw_sheet_seat=True, # 30. ON.  every lineup holds a player the night sheet reads over the field projected ss_own or more; core + seat = every lineup
+             ss_own=10.0)        #     the seat line: projected owned, % (projections file)
+SWITCHES = ('sw_floor', 'sw_last_man', 'sw_threes', 'sw_none_beyond', 'sw_top_half', 'sw_star_core', 'sw_names', 'sw_ls_cut', 'sw_ls_cons', 'sw_chalk_core', 'sw_chalk_small', 'sw_depth_step', 'sw_low_minutes', 'sw_low_pick', 'sw_bench_hold', 'sw_ls_size', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_win20', 'sw_min_floor', 'sw_two_low', 'sw_short', 'sw_left_size', 'sw_last_any', 'sw_sheet_seat')
 LS_SWITCHES = ('sw_ls_cut', 'sw_ls_cons')
 SECOND = dict(RULES, **{k: False for k in SWITCHES})            # the second handover (NBA First Place Back Report 12-02): every switch off
 # What the Ground Truths stack ran with (kept so the report's lineups can be made again and compared).
@@ -574,16 +616,19 @@ def core_pair(rows):
             if g not in first: first[g] = i
     top = max(cnt.values()); tied = [g for g, v in cnt.items() if v == top]; g = min(tied, key=lambda x: (first[x], x)); return list(g), top
 class Night:
-    def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None, linestar=None, _no_chalk=False, form=None, out_names=None):
+    def __init__(self, proj_path, lineup_path, rules=None, pool_names=None, regulars_out=None, record=None, linestar=None, _no_chalk=False, form=None, out_names=None, _no_seat=False, _no_last=False):
         """regulars_out = {team as the projections file writes it: how many of its regulars are out tonight} (only the last-man switch reads it)
         record = {player name: (games played this season before tonight, his average DraftKings points in them, his points a minute in them)} (only the star-alone switch reads it)
         linestar = read_linestar(LineStar's projections file) (only switches 8 and 9 read it; None or [] = no LineStar tonight)"""
         R0 = dict(RULES if rules is None else rules); P = read_proj(proj_path); self.games = len({p['team'] for p in P.values() if p['sal'] > 0 and p['team']}) // 2
         self.small = bool(R0.get('small')) and self.games <= R0.get('small_games', 4)       # a small slate with its own settings
         if self.small: R0 = dict(R0, **R0['small'])
-        self.R0 = R0; R = dict(R0); self.paths = (proj_path, lineup_path); self.pool_names = pool_names; self.regulars_out = dict(regulars_out or {}); self.record = {key(n): tuple(v) for n, v in (record or {}).items()}; self.form = {key(n): tuple(v) for n, v in (form or {}).items()}; self.out_names = {str(t).strip().upper(): [str(x) for x in v] for t, v in (out_names or {}).items()}
+        if R0.get('sw_short'): R0 = dict(R0, **{k: False for k in SHORT_OFF})   # switch 27: no chop, no cut
+        self.SEATM = 0; self.seat_log = None; self.last_men = []; self.last_not_made = None; self.R0 = R0; R = dict(R0); self.paths = (proj_path, lineup_path); self.pool_names = pool_names; self.regulars_out = dict(regulars_out or {}); self.record = {key(n): tuple(v) for n, v in (record or {}).items()}; self.form = {key(n): tuple(v) for n, v in (form or {}).items()}; self.out_names = {str(t).strip().upper(): [str(x) for x in v] for t, v in (out_names or {}).items()}
         if R['sw_floor']: R['own_floor'] = R['floor_on']                 # switch 1
         if R['sw_none_beyond']: R['max_beyond'] = 0                      # switch 4
+        self.left_log = dict(switch_on=bool(R0.get('sw_left_size')), games=self.games, max_left=R['max_left'])
+        if R0.get('sw_left_size'): R['max_left'] = R0['left_2'] if self.games <= 2 else R0['left_3'] if self.games == 3 else R0['left_4']; self.left_log['max_left'] = R['max_left']   # switch 28
         self.R = R; self.P = P; rows = read_rows(lineup_path); raw = [row[0] for row in rows]
         self.name_rule, self.name_why, self.name_how = match_names(P, rows) if R0.get('sw_names') else ({}, {}, {})          # switch 7: {lineup-file key: projections key} found by the name match
         def pk(k):                                     # a lineup-file name to the projections file's player: as written, then the three known other spellings, then the name rule
@@ -651,8 +696,11 @@ class Night:
         if R['sw_last_man'] and self.regulars_out:
             ro = {str(t).strip().upper(): int(n) for t, n in self.regulars_out.items()}
             c = [i for i in range(N) if self.FR[i] < 9999 and self.SAL[i] <= R['last_price'] and self.OWN[i] >= R['last_own'] and ro.get((self.TEAM[i] or '').strip().upper(), 0) >= R['last_out']]
-            if c: self.last_man = min(c, key=lambda i: (-self.OWN[i], self.NAME[i])); self.MUSTM = 1 << self.last_man
-        self.FL = [tuple(ix[k] for k in lu) for lu in L if all(k in ix for k in lu)]; self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
+            if c and _no_last: self.last_not_made = ([self.NAME[i] for i in sorted(c, key=lambda i: (-self.OWN[i], self.NAME[i]))], _no_last)   # switch 29: he would leave fewer than min_pile lineups
+            elif c:
+                self.last_man = min(c, key=lambda i: (-self.OWN[i], self.NAME[i])); self.MUSTM = 1 << self.last_man
+                if R0.get('sw_last_any') and len(c) >= 2: self.last_men = sorted(c, key=lambda i: (-self.OWN[i], self.NAME[i])); self.MUSTM = sum(1 << i for i in c)   # switch 29: at least one of them
+        self.FL = [tuple(ix[k] for k in lu) for lu in L if all(k in ix for k in lu)]; self.SEATM, self.seat_log = self._seat_read(_no_seat); self.steps = self.count_steps(); self.passing = [lu for lu in self.FL if self.passes(lu)]
         self.not_applied = []                                            # (switch, the lineups it would have left)
         # switch 12 (the eighth handover): when no player beyond the 40 most-used would leave fewer than min_pile lineups, no player beyond the depth_step
         # (45) most-used is tried BEFORE one player beyond the 40 is allowed.  It stands if it leaves min_pile or more; if not, the night is as before.
@@ -671,9 +719,34 @@ class Night:
         if self.chalk:                                                   # switch 10 leaves fewer than min_pile lineups: the core is not moved tonight (the night is read again without it)
             n = len(self._parts_pile())
             if n < R['min_pile']:
-                was = (list(self.chalk), list(self.core_keys)); self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=True, form=form, out_names=out_names)
+                was = (list(self.chalk), list(self.core_keys)); self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=True, form=form, out_names=out_names, _no_seat=_no_seat, _no_last=_no_last)
                 self.not_applied.append(('chalk_core', n)); self.chalk_not_moved = was; return          # (the night read again has already taken the low-minutes step)
         self._low_step()
+        mp = R['min_pile']
+        if self.SEATM:                                                   # switch 30: not made on a night it would leave fewer than min_pile lineups (read again without it)
+            n = len(self._parts_pile())
+            if n < mp: self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=_no_chalk, form=form, out_names=out_names, _no_seat=n, _no_last=_no_last); return
+        if self.MUSTM and R0.get('sw_last_any'):                         # switch 29: the last man is not made on a night he would leave fewer than min_pile lineups
+            n = len(self._parts_pile())
+            if n < mp: self.__init__(proj_path, lineup_path, rules=rules, pool_names=pool_names, regulars_out=regulars_out, record=record, linestar=linestar, _no_chalk=_no_chalk, form=form, out_names=out_names, _no_seat=_no_seat, _no_last=n); return
+    def _seat_read(self, no_seat):
+        """switch 30, read after the core moves and before the passing lineups: tonight's seat players = the file players the night sheet reads "over the
+        field" projected ss_own % owned or more (no figure counts as 0).  -> (the bit mask the conditions read, the log).  The mask is 0 when the switch
+        is off, there is no record or no form, nobody is read, or no_seat (the lineups it would leave, under min_pile)."""
+        R0 = self.R0; line = R0.get('ss_own', 10.0)
+        L = dict(switch_on=bool(R0.get('sw_sheet_seat')), line=line, players=[], core_and_seat=[], applied=False, why_not=None)
+        if not R0.get('sw_sheet_seat'): L['why_not'] = 'the switch is off'; return 0, L
+        if not self.record or not self.form: L['why_not'] = ('no player record' if not self.record else 'no form') + ' was given, so nobody can be read'; return 0, L
+        ix = {n: i for i, n in enumerate(self.NAME)}; seat = []; why = {}
+        for r in sheet_rows(self, None):
+            i = ix.get(r['player'])
+            if i is None or self.FR[i] >= 9999: continue
+            if r['read'] == 'over the field' and (r['projected_owned'] or 0) >= line: seat.append(i); why[i] = r['why']
+        L['players'] = [[self.NAME[i], self.OWN[i] or 0.0, why[i], self.SAL[i]] for i in seat]
+        L['core_and_seat'] = [self.NAME[i] for i in seat if (self.COREM >> i) & 1]
+        if not seat: L['why_not'] = f'no file player is read over the field and projected {line:g}% owned or more'; return 0, L
+        if no_seat: L['why_not'] = f'it would leave {no_seat} lineups, under {self.R["min_pile"]}'; return 0, L
+        L['applied'] = True; return sum(1 << i for i in seat), L
     def _low_step(self):
         """switch 13 (the ninth handover): no lineup holds more than low_allowed players under low_line.  Read last, after the core and the depth are
         set as before.  It stands if it leaves min_pile lineups or more; if not, it is not applied tonight and the night is as before."""
@@ -723,6 +796,10 @@ class Night:
         if m & ~self.ALLOWM: f.append('a player off the list')
         if not (m & self.COREM): f.append('no core player')
         if self.MUSTM and not (m & self.MUSTM): f.append('the last man is missing')
+        if self.SEATM:                                                   # switch 30
+            if not (m & self.SEATM): f.append('no sheet-seat player')
+            ov = self.SEATM & self.COREM
+            if ov and not (m & ov): f.append('the core-and-seat player is missing')
         if R['top8'] and not (m & self.TOP8M): f.append('none of the 8 most-used')
         if R['top20'] and (m & self.TOP20M).bit_count() < 2: f.append('under two of the 20 most-used')
         ms = R['max_star'] if max_star == 'rule' else max_star
@@ -739,8 +816,10 @@ class Night:
             nonlocal left
             left = [lu for lu in left if fn(lu)]; out.append((lab, len(left)))
         step('a core player', lambda lu: self.mask(lu) & self.COREM); step('no more than 2 under 5%', lambda lu: sum(self.U5[i] for i in lu) <= R['max_under'])
-        step('$300 or less left', lambda lu: R['cap'] - R['max_left'] <= sum(self.SAL[i] for i in lu) <= R['cap']); step('every player on the list', lambda lu: not (self.mask(lu) & ~self.ALLOWM))
-        if self.MUSTM: step('the last man', lambda lu: self.mask(lu) & self.MUSTM)
+        step(f"${R['max_left']:,} or less left", lambda lu: R['cap'] - R['max_left'] <= sum(self.SAL[i] for i in lu) <= R['cap']); step('every player on the list', lambda lu: not (self.mask(lu) & ~self.ALLOWM))
+        if self.MUSTM: step('the last man' if len(self.last_men) < 2 else 'one of the last men', lambda lu: self.mask(lu) & self.MUSTM)
+        if self.SEATM: step('a sheet-seat player', lambda lu: self.mask(lu) & self.SEATM)
+        if self.SEATM & self.COREM: step('the core-and-seat player', lambda lu: self.mask(lu) & self.SEATM & self.COREM)
         if R['top8']: step('one of the 8 most-used', lambda lu: self.mask(lu) & self.TOP8M)
         if R['top20']: step('two of the 20 most-used', lambda lu: (self.mask(lu) & self.TOP20M).bit_count() >= 2)
         if R['max_beyond'] is not None: step(f"no more than {R['max_beyond']} beyond the {R['depth']} most-used", lambda lu: sum(self.B40[i] for i in lu) <= R['max_beyond'])
@@ -1010,6 +1089,7 @@ class Night:
         """The chop decision.  True = no chop tonight: the pile is the passing lineups as the file has them.  It is read on the second handover's build
         (the list at 0.5%, one player beyond the 40 allowed, no last man): the player the plain chop takes out of the most passing lineups THERE is
         high_own (50%) owned or more.  The switches change the list and the lineups, never this decision (that is how they were counted)."""
+        if self.R0.get('sw_short'): return True                       # switch 27: no chop
         if not self.R['skip_night50']: return False
         P = self.plain(); t = P.most_removed(); return t is not None and P.OWN[t] >= self.R['high_own']
     def names(self, lu): return [self.NAME[i] for i in lu]
@@ -1244,6 +1324,55 @@ def two_low_note(night):
     tail = (f" Under 20 with no reason, in the pile: {who}." if who else '') + (f" Under 20 with a reason, not counted: {ok}." if ok else '') + ' (switch 24)'
     if not L['applied']: return head + f"NOT MADE: {L['why_not']}." + tail
     return head + f"{L['dropped']} of {L['pile_before']} lineups hold more than {L['max_in_a_lineup']} under-20 player with no reason and are dropped. {L['pile_after']} lineups left." + tail
+SHORT_OFF = ('sw_threes', 'sw_top_half', 'sw_ls_cut', 'sw_ls_cons', 'sw_seats3', 'sw_night_kind', 'sw_ceil_cap', 'sw_stand', 'sw_keep_both', 'sw_min_floor', 'sw_two_low')
+def short_log(night):
+    """switch 27 for counts.json: on or off, and the switches it holds off"""
+    on = bool(night.R0.get('sw_short')); return dict(switch_on=on, switches_held_off=[k[3:] for k in SHORT_OFF] if on else [], passing=len(night.passing))
+def short_note(night):
+    if not night.R0.get('sw_short'): return 'SHORT BUILD: the switch (27) is off: the chop and the cuts run as their own switches say'
+    return f"SHORT BUILD: no chop and no cut (switch 27): the pile is the {len(night.passing)} passing lineups as the file has them (the same eight kept once)."
+def left_note(night):
+    L = night.left_log
+    if not L['switch_on']: return f"SALARY LEFT: ${night.R['max_left']:,} or less (switch 28 is off)"
+    return f"SALARY LEFT: ${L['max_left']:,} or less on a {L['games']}-game slate (switch 28: $500 on 2 games or fewer, $300 on 3, $200 on 4 or more)"
+def last_log(night):
+    """switches 2 and 29 for counts.json"""
+    N = night; return dict(switch_on=bool(N.R0.get('sw_last_man')), guards_on=bool(N.R0.get('sw_last_any')), last_man=(N.NAME[N.last_man] if N.last_man is not None else None),
+                           one_of=[N.NAME[i] for i in N.last_men], not_made=(dict(players=N.last_not_made[0], lineups_it_would_leave=N.last_not_made[1]) if N.last_not_made else None))
+def last_note(night):
+    L = last_log(night)
+    if L['not_made']: return f"LAST MAN: NOT MADE: {', '.join(L['not_made']['players'])} would leave {L['not_made']['lineups_it_would_leave']} lineups, under {night.R['min_pile']} (switch 29)."
+    if L['one_of']: return f"LAST MAN: every lineup holds at least one of {', '.join(L['one_of'])} (switch 29: {len(L['one_of'])} qualify)."
+    if L['last_man']: return f"LAST MAN: {L['last_man']} is in every lineup (switch 2)."
+    return 'LAST MAN: nobody tonight.'
+def seat_log(night):
+    """switch 30 for counts.json"""
+    return dict(getattr(night, 'seat_log', None) or dict(switch_on=False, applied=False, why_not='not read'))
+def seat_note(night):
+    L = seat_log(night); head = 'SHEET SEAT: '
+    if not L.get('switch_on'): return head + 'the switch (30) is off'
+    who = '; '.join(f"{n} ({o:.0f}%, {w})" for n, o, w, s in L['players'][:12])
+    if not L['applied']: return head + f"NOT MADE: {L['why_not']}." + (f" Read over the field at {L['line']:g}% or more: {who}." if who else '') + ' (switch 30)'
+    one = len(L['players']) == 1; cs = L['core_and_seat']
+    return head + (f"every lineup holds {who} (the only seat player)." if one else f"every lineup holds at least one of: {who}.") + (f" {', '.join(cs)} {'is' if len(cs) == 1 else 'are'} also core: in every lineup." if cs else '') + ' (switch 30)'
+def every_lineup(night, pile):
+    """the players in every pile lineup (so in every lineup the build can pick), most owned first, and why -> [[name, projected owned, why]]"""
+    N = night
+    if not pile: return []
+    c = collections.Counter(i for lu in pile for i in lu); full = sorted((i for i, k in c.items() if k == len(pile)), key=lambda i: (-(N.OWN[i] or 0), N.NAME[i])); out = []
+    sm = getattr(N, 'SEATM', 0); seat_n = bin(sm).count('1')
+    for i in full:
+        w = []
+        if (N.COREM >> i) & 1 and N.COREM.bit_count() == 1: w.append('the core is him alone' + (' (moved)' if N.core_keys != N.file_core else ''))
+        if (N.COREM >> i) & 1 and (sm >> i) & 1: w.append('core and sheet seat')
+        if N.MUSTM == (1 << i): w.append('the last man')
+        if (sm >> i) & 1 and seat_n == 1: w.append('the only sheet-seat player')
+        out.append([N.NAME[i], N.OWN[i] or 0.0, ' + '.join(w) or 'no rule: every passing lineup holds him'])
+    return out
+def every_note(night, pile):
+    E = every_lineup(night, pile)
+    if not E: return 'IN EVERY LINEUP: nobody tonight.'
+    return 'IN EVERY LINEUP: ' + '; '.join(f"{n} ({o:.0f}%, {w})" for n, o, w in E) + '.'
 SHEET_COLS = ['player', 'team', 'opponent', 'salary', 'projection', 'projected_minutes', 'projected_owned', 'starting', 'games', 'season_average', 'last10_minutes', 'starts_last5',
               'regulars_out_on_his_team', 'who_is_out', 'why', 'under_20', 'counted_by_switch_24', 'read', 'file_share', 'pile_share']
 def sheet_rows(night, pile=None):

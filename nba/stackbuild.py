@@ -338,7 +338,10 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     plain = night.plain()                    # the chop decision is read with every switch off
     top = plain.most_removed()
     no_chop = night.chop_off()
-    if top is not None:
+    short = bool(night.R0.get("sw_short"))   # nineteenth handover: no chop and no cut
+    if short:
+        say("info", SL.short_note(night), "check", "short build: no chop, no cuts")
+    elif top is not None:
         who = f"{plain.NAME[top]} ({plain.OWN[top]:.0f}% owned)"
         say("info", (f"No chop tonight: the chop's most-removed player is {who}, 50% or more. "
                      f"The lineups are the file's own." if no_chop else
@@ -351,6 +354,10 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     say("info", SL.stand_note(night))        # fourteenth handover: the stand, protect both, the 20-entry sets
     say("info", SL.minfloor_note(night))     # fifteenth handover: the minutes floor on 2-game slates
     say("info", SL.two_low_note(night))      # sixteenth handover: two under 20, and the night sheet
+    say("info", SL.left_note(night))         # nineteenth handover: salary left, the last man, the sheet seat
+    say("info", SL.last_note(night))
+    say("info", SL.seat_note(night))
+    say("info", SL.every_note(night, pile))  # who tonight's build puts in every lineup, and why
     say("info", SL.sheet_note(night, pile))
     say("info", SL.keep_note(night))
     say("info", SL.win20_note(night, pile))
