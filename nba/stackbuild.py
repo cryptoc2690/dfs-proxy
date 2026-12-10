@@ -70,6 +70,11 @@ def _write(folder, name, text):
 # no file = no cut, and the build is the ninth handover with the cuts off
 # (check nights in handover10/expected and handover10/expected_no_file).
 STACK_RULES = dict(SL.RULES)
+# Dec 10 (Cam; plan CT, NBA Rules Ledger): the mini-MAX's 150 are a plain random
+# draw from the pool, in place of the spread pick. A setting the library already
+# has; nothing in stack_lib.py is changed. With it the bench hold at the pick
+# (switch 15) is not made. Remove this line to run the nineteenth as handed over.
+STACK_RULES.update(pick="random")
 
 
 def slate_date(day):
@@ -354,6 +359,9 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
     say("info", SL.stand_note(night))        # fourteenth handover: the stand, protect both, the 20-entry sets
     say("info", SL.minfloor_note(night))     # fifteenth handover: the minutes floor on 2-game slates
     say("info", SL.two_low_note(night))      # sixteenth handover: two under 20, and the night sheet
+    if night.R.get("pick") == "random":
+        say("info", "THE 150: drawn at random from the pool (no spread pick, no bench hold at "
+                    "the pick). The same files give the same 150.")
     say("info", SL.left_note(night))         # nineteenth handover: salary left, the last man, the sheet seat
     say("info", SL.last_note(night))
     say("info", SL.seat_note(night))
@@ -392,7 +400,7 @@ def run(proj_text, fields, dk_text, options=None, linestar_text=""):
             say("warn", f"{nm}: only {len(picks)} lineups for {len(es)} entries; the rest "
                         f"are not filled.")
         say("info", f"{nm}: {min(len(picks), len(es))} entries, "
-                    f"{'spread apart' if kd == 'mini' else 'no spread'}.", "check",
+                    f"{'spread apart' if kd == 'mini' and night.R.get('pick') != 'random' else 'drawn at random'}.", "check",
             f"{nm[:28]} ({min(len(picks), len(es))})")
         per_contest.append((nm, picks[:len(es)]))
         for e, lu in zip(es, picks):
